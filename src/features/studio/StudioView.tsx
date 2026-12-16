@@ -1,22 +1,36 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { SceneLoading, Stage, ViewIntro } from "@/shared/ui/Stage";
+import { SceneLoading, Stage } from "@/shared/ui/Stage";
+import { useEditor } from "./store/editorStore";
+import { SnapLabel } from "./ui/SnapLabel";
+import { StatusBar } from "./ui/StatusBar";
+import { Toolbar } from "./ui/Toolbar";
+import { useShortcuts } from "./ui/useShortcuts";
+import { ViewBar } from "./ui/ViewBar";
+import styles from "./ui/studio.module.css";
 
-const StudioScene = dynamic(() => import("./StudioScene"), {
+// The editor chrome renders right away; the three.js viewer streams in after.
+const StudioCanvas = dynamic(() => import("./viewer/StudioCanvas"), {
   ssr: false,
   loading: () => <SceneLoading text="正在準備建模工作區" />,
 });
 
 export function StudioView() {
+  useShortcuts();
+  const drawing = useEditor((s) => s.tool !== "select");
+
   return (
     <>
-      <Stage label="建模工作區">
-        <StudioScene />
-      </Stage>
-      <ViewIntro title="建模工作區" hint="拖曳旋轉視角，滾輪縮放">
-        畫線、矩形與推拉工具正在開發中，完成後就能在這片網格上蓋出自己的建築。
-      </ViewIntro>
+      <div className={drawing ? styles.drawing : undefined}>
+        <Stage label="建模工作區">
+          <StudioCanvas />
+          <SnapLabel />
+        </Stage>
+      </div>
+      <Toolbar />
+      <ViewBar />
+      <StatusBar />
     </>
   );
 }

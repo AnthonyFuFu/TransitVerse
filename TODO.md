@@ -33,6 +33,7 @@ src/
     ├── home/  twin/  game/  learn/
     └── studio/           # 類 SketchUp 建模工具
         ├── core/         # 純資料：頂點/邊/面/群組、指令、undo（不依賴 React）
+        ├── store/        # Zustand：doc + history + 選取 + 目前工具（core 與畫面之間的橋）
         ├── tools/        # 每個工具一個狀態機：Line、Rect、Push/Pull、Move、Select
         ├── viewer/       # R3F 依照 core 的資料畫出模型
         └── ui/           # 工具列、屬性面板、圖層
@@ -71,9 +72,14 @@ src/
 
 - [x] 0. 安裝 skill：frontend-design、threejs-*（r3f / interaction / geometry / performance）、glass-ui
 - [x] 1. UI 基礎：design tokens、玻璃元件、資料夾改成按功能切分、共用外殼 + Dock、新首頁（3D 城市模型）
-- [ ] 2. Studio 骨架：無限網格、相機控制、工具列、選取
-- [ ] 3. 畫線和矩形，加上端點 / 中點 / 軸向吸附
-- [ ] 4. 推拉（Push/Pull），把面長成實體
+- [x] 2. Studio 骨架：無限網格、相機控制、工具列、選取（含刪除、undo/redo、視角切換）
+- [x] 3. 畫線和矩形，加上端點 / 中點 / 軸向吸附（含數值輸入、在面上畫矩形會挖洞）
+  - [ ] 已知限制：新線與既有線交叉時不會自動切分；只有「點回起點」才會封閉成面
+  - [ ] 已知限制：矩形碰到宿主面的邊界時不會切分該面（會和它重疊）
+- [x] 4. 推拉（Push/Pull），把面長成實體（盒子頂面直接拉高/壓低、地面的面長成封閉實體、面上的矩形推成凹槽或凸台）
+  - [ ] 已知限制：鄰面「部分垂直」的面會走長出模式，新牆可能和既有面重疊
+  - [ ] 已知限制：壓過頭（例如盒子頂面壓到比底面還低）不會被擋下，幾何會翻轉
+  - [ ] 之後可加：雙擊面重複上次距離（SketchUp 的習慣操作）
 - [ ] 5. Undo/redo、存到 IndexedDB、匯出 GLB
 - [ ] 6. 進階：群組、量尺寸、材質、布林運算
 
