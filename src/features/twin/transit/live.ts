@@ -15,16 +15,23 @@ const MERGE_M = 220;
 const APPROACH_M = 250;
 const norm = (name: string) => name.replace(/臺/g, "台").replace(/站$/, "");
 const num = (ref: string) => Number(ref.replace(/^\D+/, "")) || NaN;
-const forwardIsHigh = (line: Line) => line.towards.forward === `往${line.config.high}`;
+/** Whether station numbers grow with s along this service. */
+function forwardIsHigh(line: Line) {
+  const numbered = line.stations.map((st) => num(st.ref)).filter((n) => !Number.isNaN(n));
+  return numbered.length < 2 || numbered.at(-1)! > numbered[0];
+}
+/** Lines Taipei Metro (TRTC) reports in the TDX LiveBoard. */
+const TRTC = new Set(["BL", "BR", "R", "G", "O"]);
 
 function traTrains(line: Line, rows: TraLive[], elapsed: number): TrainState[] {
   const out: TrainState[] = [];
   for (const r of rows) {
     const st = line.stations.find((s) => norm(s.name) === norm(r.station));
     if (!st) continue;
-    // TRA train numbers: odd = southbound (towards 板橋・新竹, the line's "low" end).
+    // TRA train numbers: odd = southbound, which here runs west (towards 板橋・新竹).
     const south = Number(r.trainNo) % 2 === 1;
-    const dir: 1 | -1 = south === forwardIsHigh(line) ? -1 : 1;
+    const forwardIsWest = line.path.pointAt(line.path.length).x < line.path.pointAt(0).x;
+    const dir: 1 | -1 = south === forwardIsWest ? 1 : -1;
     let s = st.s;
     if (r.status === 0) s -= dir * APPROACH_M;
     if (r.status === 2) s += dir * (APPROACH_M + line.config.speed * Math.min(elapsed, 90));
@@ -70,14 +77,33 @@ function positionBefore(line: Line, at: number, dir: 1 | -1, eta: number): numbe
   return pos - dir * left * speed;
 }
 
-function metroTrains(line: Line, rows: MetroLive[], elapsed: number): TrainState[] {
+/**
+ * Which service a report belongs to when branches share a trunk (中和新蘆線):
+ * the one serving both the station and the destination; for a destination
+ * beyond the model's edge, the one whose station numbers come closest to it.
+ * Trunk-only trips (e.g. towards 南勢角) go to the first service, so a train
+ * is never drawn twice.
+ */
+function ownerOf(r: MetroLive, siblings: readonly Line[]): Line | undefined {
+  const serving = siblings.filter((l) => l.stations.some((s) => s.ref === r.station || norm(s.name) === norm(r.stationName)));
+  const withDest = serving.filter((l) => l.stations.some((s) => s.ref === r.destination));
+  if (withDest.length) return withDest[0];
+  const target = num(r.destination);
+  const gap = (l: Line) => Math.min(...l.stations.map((s) => Math.abs(num(s.ref) - target)).filter((d) => !Number.isNaN(d)));
+  return [...serving].sort((a, b) => gap(a) - gap(b))[0];
+}
+
+function metroTrains(line: Line, rows: MetroLive[], elapsed: number, siblings: readonly Line[]): TrainState[] {
   const candidates: (TrainState & { eta: number })[] = [];
   for (const r of rows) {
-    if (r.line !== line.id) continue;
+    if (r.line !== line.group) continue;
     const st = line.stations.find((s) => s.ref === r.station) ?? line.stations.find((s) => norm(s.name) === norm(r.stationName));
     if (!st) continue;
-    const up = num(r.destination) > num(r.station);
-    const dir: 1 | -1 = up === forwardIsHigh(line) ? 1 : -1;
+    if (ownerOf(r, siblings) !== line) continue;
+    const dest = line.stations.find((s) => s.ref === r.destination);
+    let dir: 1 | -1;
+    if (dest && dest.s !== st.s) dir = dest.s > st.s ? 1 : -1;
+    else dir = num(r.destination) > num(r.station) === forwardIsHigh(line) ? 1 : -1;
     const eta = Math.max(0, r.etaSec - elapsed);
     const s = positionBefore(line, st.s, dir, eta);
     if (s < 0 || s > line.path.length) continue;
@@ -107,9 +133,16 @@ function metroTrains(line: Line, rows: MetroLive[], elapsed: number): TrainState
 }
 
 /** Live trains for the lines the feed covers; null for lines it doesn't (those stay simulated). */
-export function liveTrains(line: Line, feed: Extract<TransitFeed, { mode: "live" }>, now: number): TrainState[] | null {
+export function liveTrains(
+  line: Line,
+  feed: Extract<TransitFeed, { mode: "live" }>,
+  now: number,
+  all: readonly Line[] = [line],
+): TrainState[] | null {
   const elapsed = Math.max(0, now - Date.parse(feed.updatedAt) / 1000);
   if (line.kind === "tra") return traTrains(line, feed.tra, elapsed);
-  if (line.kind === "metro" && line.id !== "A") return metroTrains(line, feed.metro, elapsed);
-  return null; // HSR and the Airport MRT have no live position feed
+  if (line.kind === "metro" && TRTC.has(line.group)) {
+    return metroTrains(line, feed.metro, elapsed, all.filter((o) => o.group === line.group));
+  }
+  return null; // HSR, Airport MRT and New Taipei Metro have no live position feed here
 }

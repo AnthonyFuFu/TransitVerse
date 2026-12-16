@@ -4,8 +4,7 @@ export const selectTool: Tool = {
   id: "select",
   label: "選取",
   shortcut: "V",
-  hint: { idle: "點擊選取，Shift 加選，雙擊進入群組；拖曳旋轉，右鍵平移" },
-  leftButtonOrbits: true,
+  hint: { idle: "點擊選取，Shift 加選，雙擊進入群組；右鍵拖曳旋轉，中鍵平移" },
   hoverTargets: ["face", "edge", "group"],
 
   onClick({ hit, shift, mod }, editor) {

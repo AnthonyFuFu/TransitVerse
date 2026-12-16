@@ -4,8 +4,9 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { GlassPanel } from "@/shared/ui/Glass";
 import { SceneLoading, Stage, ViewIntro } from "@/shared/ui/Stage";
-import { loadCity, type CityData } from "./city/types";
-import { prepareLines, type Line } from "./transit/lines";
+import type { StreamStats } from "./city/tileStreamer";
+import { loadCity, type CityIndex } from "./city/types";
+import { lineGroups, prepareLines, type Line, type LineGroup } from "./transit/lines";
 import { nextArrivals } from "./transit/simulate";
 import type { TrainState } from "./transit/types";
 import { useTransit } from "./transit/useTransit";
@@ -35,7 +36,8 @@ const useNow = () =>
 const mmss = (sec: number) => (sec < 60 ? `${Math.round(sec)} 秒` : `${Math.floor(sec / 60)} 分 ${Math.round(sec % 60)} 秒`);
 
 export function TwinView() {
-  const [city, setCity] = useState<CityData | null>(null);
+  const [city, setCity] = useState<CityIndex | null>(null);
+  const [stats, setStats] = useState<StreamStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Selection>(null);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
@@ -50,7 +52,38 @@ export function TwinView() {
     return () => controller.abort();
   }, []);
 
+  // Labels are HTML buttons over the canvas: hand the canvas whatever they
+  // don't use themselves (wheel zoom, middle-drag pan, right-drag orbit).
+  useEffect(() => {
+    const layer = labels.current;
+    if (!layer) return;
+    const canvas = () => layer.parentElement?.querySelector("canvas") ?? null;
+    const onWheel = (e: WheelEvent) => {
+      const target = canvas();
+      if (!target) return;
+      e.preventDefault();
+      target.dispatchEvent(new WheelEvent("wheel", e));
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button === 0) return; // left: the label's own click
+      const target = canvas();
+      if (!target) return;
+      e.preventDefault(); // no middle-click autoscroll
+      target.dispatchEvent(new PointerEvent("pointerdown", e));
+    };
+    const onContextMenu = (e: Event) => e.preventDefault();
+    layer.addEventListener("wheel", onWheel, { passive: false });
+    layer.addEventListener("pointerdown", onPointerDown);
+    layer.addEventListener("contextmenu", onContextMenu);
+    return () => {
+      layer.removeEventListener("wheel", onWheel);
+      layer.removeEventListener("pointerdown", onPointerDown);
+      layer.removeEventListener("contextmenu", onContextMenu);
+    };
+  }, []);
+
   const lines = useMemo(() => (city ? prepareLines(city.lines) : null), [city]);
+  const groups = useMemo(() => (lines ? lineGroups(lines) : []), [lines]);
   const { feed, trainsAt } = useTransit(lines);
   const now = useNow();
   const trains = trainsAt(now);
@@ -65,44 +98,56 @@ export function TwinView() {
 
   return (
     <>
-      <Stage label="台北車站周邊 3D 模型">
+      <Stage label="臺北市 3D 地圖">
         {city && lines ? (
           <TwinScene
-            city={city}
+            index={city}
             lines={lines}
             hidden={hidden}
             trainsAt={trainsAt}
             selected={selected}
             onSelect={setSelected}
+            onStats={setStats}
             labels={labels}
           />
         ) : (
-          <SceneLoading text={error ? "地圖資料載入失敗" : "正在載入台北車站周邊的地圖資料"} />
+          <SceneLoading text={error ? "地圖資料載入失敗" : "正在載入臺北市的地圖資料"} />
         )}
         <div ref={labels} className={styles.labelLayer} />
       </Stage>
 
-      <ViewIntro title="台北車站周邊" hint="拖曳旋轉、右鍵平移、滾輪縮放；點列車或車站看資訊">
-        OpenStreetMap 建築與捷運、臺鐵、高鐵路線的精簡模型，列車即時移動。
+      <ViewIntro title="臺北市" hint="左鍵選取・中鍵拖曳平移・右鍵拖曳旋轉・滾輪縮放">
+        12 個行政區與整個軌道路網。建築只載入鏡頭附近的區塊，離開後就釋放。
       </ViewIntro>
 
       <GlassPanel as="aside" level={2} className={styles.panel}>
         <FeedStatus feed={feed} />
         {selected?.kind === "train" && lines ? (
           <TrainDetail train={trains.find((t) => t.id === selected.id)} lines={lines} onClose={() => setSelected(null)} />
-        ) : selected?.kind === "station" && lines ? (
-          <StationDetail name={selected.name} lines={lines} now={now} live={feed?.mode === "live"} onClose={() => setSelected(null)} />
+        ) : selected?.kind === "station" && lines && city ? (
+          <StationDetail
+            name={selected.name}
+            district={city.stations.find((s) => s.name === selected.name)?.district ?? null}
+            lines={lines}
+            now={now}
+            live={feed?.mode === "live"}
+            onSelect={setSelected}
+            onClose={() => setSelected(null)}
+          />
+        ) : selected?.kind === "district" && city ? (
+          <DistrictDetail index={city} name={selected.name} onSelect={setSelected} onClose={() => setSelected(null)} />
         ) : (
-          <Legend lines={lines ?? []} trains={trains} hidden={hidden} onToggle={toggleLine} />
+          <Legend groups={groups} lines={lines ?? []} trains={trains} hidden={hidden} onToggle={toggleLine} />
         )}
+        <BuildingStatus stats={stats} />
         <p className={styles.note}>
           地圖：
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
             © OpenStreetMap contributors
           </a>
-          （ODbL），約六成建築沒有高度資料，依類型估算。
+          （ODbL），多數建築沒有高度資料，依類型估算。
           {feed?.mode === "live"
-            ? "列車：TDX 運輸資料流通服務，位置由車站狀態推算；高鐵與機捷為模擬。"
+            ? "列車：TDX 運輸資料流通服務，北捷與臺鐵位置由車站狀態推算；其他路線為模擬。"
             : "列車：依班距模擬，不是即時位置。"}
         </p>
       </GlassPanel>
@@ -128,31 +173,96 @@ function FeedStatus({ feed }: { feed: ReturnType<typeof useTransit>["feed"] }) {
   );
 }
 
+function BuildingStatus({ stats }: { stats: StreamStats | null }) {
+  if (!stats) return null;
+  return (
+    <p className={styles.streamStatus}>
+      {stats.tiles === 0 && stats.loading === 0
+        ? "建築：鏡頭太遠，未載入（拉近就會出現）"
+        : `建築：${stats.tiles} 個區塊・${stats.buildings.toLocaleString("zh-TW")} 棟${stats.loading ? `，載入中 ${stats.loading}` : ""}`}
+    </p>
+  );
+}
+
 function Legend({
+  groups,
   lines,
   trains,
   hidden,
   onToggle,
 }: {
+  groups: readonly LineGroup[];
   lines: readonly Line[];
   trains: readonly TrainState[];
   hidden: ReadonlySet<string>;
   onToggle: (id: string) => void;
 }) {
+  const groupOf = new Map(lines.map((l) => [l.id, l.group]));
   return (
     <>
       <h2>路線</h2>
       <ul className={styles.legend}>
-        {lines.map((l) => (
-          <li key={l.id}>
-            <button type="button" aria-pressed={!hidden.has(l.id)} onClick={() => onToggle(l.id)} className={styles.legendItem}>
-              <span className={styles.swatch} style={{ background: l.color }} aria-hidden />
-              <span>{l.name}</span>
-              <span className={styles.count}>{trains.filter((t) => t.lineId === l.id).length} 列</span>
+        {groups.map((g) => (
+          <li key={g.id}>
+            <button type="button" aria-pressed={!hidden.has(g.id)} onClick={() => onToggle(g.id)} className={styles.legendItem}>
+              <span className={styles.swatch} style={{ background: g.color }} aria-hidden />
+              <span>{g.name}</span>
+              <span className={styles.count}>{trains.filter((t) => groupOf.get(t.lineId) === g.id).length} 列</span>
             </button>
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+function DistrictDetail({
+  index,
+  name,
+  onSelect,
+  onClose,
+}: {
+  index: CityIndex;
+  name: string;
+  onSelect: (s: Selection) => void;
+  onClose: () => void;
+}) {
+  const d = index.districts.find((x) => x.name === name);
+  if (!d) return null;
+  const stations = index.stations.filter((s) => s.district === name);
+  return (
+    <>
+      <h2>
+        {d.name} <span className={styles.subtitle}>{d.en}</span>
+      </h2>
+      <dl>
+        <div>
+          <dt>面積</dt>
+          <dd>{d.areaKm2} km²</dd>
+        </div>
+        <div>
+          <dt>建築（OSM）</dt>
+          <dd>{d.buildings.toLocaleString("zh-TW")} 棟</dd>
+        </div>
+        <div>
+          <dt>軌道車站</dt>
+          <dd>{stations.length} 站</dd>
+        </div>
+      </dl>
+      {stations.length > 0 && (
+        <ul className={styles.chips}>
+          {stations.map((s) => (
+            <li key={s.name}>
+              <button type="button" onClick={() => onSelect({ kind: "station", name: s.name })}>
+                {s.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className={styles.back} onClick={onClose}>
+        回到路線列表
+      </button>
     </>
   );
 }
@@ -207,7 +317,7 @@ function TrainDetail({ train, lines, onClose }: { train?: TrainState; lines: rea
 /** The line's own name for a labelled station (OSM spells 台北 / 臺北 differently per line). */
 function stopFor(line: Line, label: string): string | null {
   const airport = label.endsWith("（機捷）");
-  if (airport !== (line.id === "A")) return null;
+  if (airport !== (line.group === "A")) return null;
   const want = label.replace("（機捷）", "");
   const canon = (n: string) => {
     const t = n.replace(/臺/g, "台");
@@ -218,40 +328,56 @@ function stopFor(line: Line, label: string): string | null {
 
 function StationDetail({
   name,
+  district,
   lines,
   now,
   live,
+  onSelect,
   onClose,
 }: {
   name: string;
+  district: string | null;
   lines: readonly Line[];
   now: number;
   live: boolean;
+  onSelect: (s: Selection) => void;
   onClose: () => void;
 }) {
-  const serving = lines.flatMap((line) => {
+  // One row per line and direction; on shared trunks (e.g. 中和新蘆線) the soonest branch train wins.
+  const rows = new Map<string, { name: string; color: string; towards: string; wait: number }>();
+  for (const line of lines) {
     const stop = stopFor(line, name);
-    return stop ? [{ line, stop }] : [];
-  });
+    if (!stop) continue;
+    for (const a of nextArrivals(line, stop, now, 1)) {
+      if (!a.waits.length || a.towards === `往${stop}`) continue; // trains terminating here
+      const groupName = line.name.replace(/（.*）$/, "");
+      const key = `${line.group}${a.towards}`;
+      const prev = rows.get(key);
+      if (!prev || a.waits[0] < prev.wait) rows.set(key, { name: groupName, color: line.color, towards: a.towards, wait: a.waits[0] });
+    }
+  }
+  const list = [...rows.entries()];
   return (
     <>
       <h2>{name}</h2>
-      {serving.length === 0 && <p className={styles.empty}>這個車站的路線不在模型範圍內。</p>}
+      {district && (
+        <button type="button" className={styles.crumb} onClick={() => onSelect({ kind: "district", name: district })}>
+          {district}
+        </button>
+      )}
+      {list.length === 0 && <p className={styles.empty}>這個車站的路線不在模型範圍內。</p>}
       <ul className={styles.arrivals}>
-        {serving.map(({ line: l, stop }) => {
-          const sims = nextArrivals(l, stop, now, 1);
-          return sims.map((a) => (
-            <li key={`${l.id}${a.towards}`}>
-              <span className={styles.swatch} style={{ background: l.color }} aria-hidden />
-              <span>
-                {l.name} {a.towards}
-              </span>
-              <span className={styles.count}>{a.waits.length ? mmss(a.waits[0]) : "—"}</span>
-            </li>
-          ));
-        })}
+        {list.map(([key, r]) => (
+          <li key={key}>
+            <span className={styles.swatch} style={{ background: r.color }} aria-hidden />
+            <span>
+              {r.name} {r.towards}
+            </span>
+            <span className={styles.count}>{mmss(r.wait)}</span>
+          </li>
+        ))}
       </ul>
-      {serving.length > 0 && (
+      {list.length > 0 && (
         <p className={styles.empty}>{live ? "到站時間依班距估算，地圖上的列車為即時推算位置。" : "到站時間依班距模擬。"}</p>
       )}
       <button type="button" className={styles.back} onClick={onClose}>

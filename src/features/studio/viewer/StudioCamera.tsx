@@ -7,7 +7,6 @@ import { Box3, MathUtils, Sphere, Vector3, type OrthographicCamera as OrthoCam, 
 import { boundsOf } from "../core/geometry";
 import type { Vec3 } from "../core/types";
 import { useEditor, type ViewName, type ViewSnapshot } from "../store/editorStore";
-import { toolById } from "../tools/registry";
 
 const { ACTION } = CameraControlsImpl;
 
@@ -23,13 +22,12 @@ const toVec3 = (v: Vector3): Vec3 => [v.x, v.y, v.z];
 const distanceFor = (height: number, fov: number) => height / (2 * Math.tan(MathUtils.degToRad(fov / 2)));
 
 /**
- * Camera: left-drag orbits (when the active tool allows), right-drag pans,
- * wheel zooms toward the cursor. Perspective or orthographic ("無透視"); switching
+ * Camera: right-drag orbits, middle-drag pans, wheel zooms toward the cursor;
+ * the left button belongs to the active tool. Perspective or orthographic ("無透視"); switching
  * keeps the view direction, target and framing. Registers view actions for the UI.
  */
 export function StudioCamera() {
   const ref = useRef<CameraControlsImpl>(null);
-  const tool = useEditor((s) => s.tool);
   const registerView = useEditor((s) => s.registerView);
   const projection = useEditor((s) => s.projection);
   const fov = useEditor((s) => s.fov);
@@ -41,12 +39,14 @@ export function StudioCamera() {
   useEffect(() => {
     const controls = ref.current;
     if (!controls) return;
-    controls.mouseButtons.left = toolById[tool].leftButtonOrbits ? ACTION.ROTATE : ACTION.NONE;
-    controls.mouseButtons.middle = ACTION.ROTATE;
-    controls.mouseButtons.right = ACTION.TRUCK;
+    // Same mapping as the Twin map: left belongs to the tool (select / draw),
+    // middle-drag pans, right-drag orbits.
+    controls.mouseButtons.left = ACTION.NONE;
+    controls.mouseButtons.middle = ACTION.TRUCK;
+    controls.mouseButtons.right = ACTION.ROTATE;
     // Orthographic cameras can't dolly (distance changes nothing): they zoom instead.
     controls.mouseButtons.wheel = isOrtho(camera) ? ACTION.ZOOM : ACTION.DOLLY;
-  }, [tool, camera]);
+  }, [camera]);
 
   // A new camera took over: put it where the previous one was looking.
   useEffect(() => {

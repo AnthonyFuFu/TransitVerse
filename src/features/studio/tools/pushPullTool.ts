@@ -69,7 +69,6 @@ export const pushPullTool: Tool = {
     idle: "點一個面開始推拉；盒子的頂面會直接拉高，地面上的面會長成實體",
     busy: "移動滑鼠決定距離，再點一下完成；可輸入距離按 Enter；Esc 取消",
   },
-  leftButtonOrbits: true,
   hoverTargets: ["face"],
 
   onMove({ pick }, editor) {

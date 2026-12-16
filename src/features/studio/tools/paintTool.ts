@@ -11,7 +11,6 @@ export const paintTool: Tool = {
   label: "油漆桶",
   shortcut: "B",
   hint: { idle: "點擊面上色；Shift 取代同色的所有面，Alt 吸取顏色" },
-  leftButtonOrbits: true,
   hoverTargets: ["face", "group"],
 
   onClick({ hit, shift, alt }, editor) {

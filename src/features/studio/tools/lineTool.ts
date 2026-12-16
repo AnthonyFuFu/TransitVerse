@@ -83,7 +83,6 @@ export const lineTool: Tool = {
     idle: "點擊起點開始畫線，會自動吸附端點、中點與軸向",
     busy: "點下一點；點回起點封閉成面；輸入長度按 Enter；Esc 結束",
   },
-  leftButtonOrbits: true,
 
   onMove({ pick }, editor) {
     if (!pick) return;

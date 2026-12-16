@@ -229,3 +229,110 @@ button.labelSelected:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* ---- districts, chips, streaming status ---- */
+.district {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 12px 5px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(14, 19, 40, 0.55);
+  color: var(--color-paper);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 120ms ease;
+}
+
+.district small {
+  color: var(--color-paper-faint);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.district:hover {
+  background: rgba(14, 19, 40, 0.8);
+}
+
+.districtSelected,
+.districtSelected:hover {
+  background: var(--color-wire);
+  color: var(--color-night-deep);
+}
+
+.districtSelected small {
+  color: rgba(18, 24, 48, 0.7);
+}
+
+.subtitle {
+  color: var(--color-paper-faint);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.crumb {
+  margin-top: var(--space-1);
+  padding: 2px 10px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: rgba(138, 212, 255, 0.14);
+  color: var(--color-wire);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-paper);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.chips button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.crumb:focus-visible,
+.chips button:focus-visible,
+.district:focus-visible {
+  outline: 2px solid var(--color-wire);
+  outline-offset: 1px;
+}
+
+.streamStatus {
+  margin-top: var(--space-3) !important;
+  padding-top: var(--space-2);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--color-paper-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 761px) {
+  .panel {
+    max-height: calc(100vh - var(--edge) * 2 - 58px - 110px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}

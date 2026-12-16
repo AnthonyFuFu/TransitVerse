@@ -47,8 +47,6 @@ export type Tool = {
   shortcut: string;
   /** Status-bar instruction: when idle, and (optionally) mid-operation. */
   hint: { idle: string; busy?: string };
-  /** Whether the left mouse button orbits the camera (clicks still reach the tool). */
-  leftButtonOrbits: boolean;
   /** What the pointer highlights while this tool is idle. */
   hoverTargets?: readonly ("face" | "edge" | "group")[];
   /** Not built yet — shown disabled in the toolbar. */

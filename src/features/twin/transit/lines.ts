@@ -1,14 +1,8 @@
 import type { CityLine } from "../city/types";
 import { trackPath, type TrackPath } from "./path";
 
-/**
- * Per-line service parameters for the simulation, and direction names.
- * Metro terminals sit far outside the map; `low` / `high` are the ends with
- * the lowest / highest station numbers. TRA and HSR use west / east.
- */
+/** Service parameters for the simulation (rough peak-hour values). */
 type LineConfig = {
-  low: string;
-  high: string;
   /** Seconds between trains, each direction. */
   headway: number;
   /** Average running speed between stations (m/s). */
@@ -19,14 +13,25 @@ type LineConfig = {
   trainLength: number;
 };
 
+const metro = { speed: 11, dwell: 30, trainLength: 140 };
+const lightRail = { headway: 900, speed: 7, dwell: 25, trainLength: 35 };
+
+/** By service id. Branches run every other train, so trunks see the combined headway. */
 export const lineConfig: Record<string, LineConfig> = {
-  BL: { low: "頂埔", high: "南港展覽館", headway: 240, speed: 11, dwell: 30, trainLength: 140 },
-  R: { low: "象山", high: "淡水", headway: 300, speed: 11, dwell: 30, trainLength: 140 },
-  G: { low: "新店", high: "松山", headway: 360, speed: 11, dwell: 30, trainLength: 140 },
-  O: { low: "南勢角", high: "迴龍／蘆洲", headway: 360, speed: 11, dwell: 30, trainLength: 140 },
-  A: { low: "台北車站", high: "機場", headway: 600, speed: 15, dwell: 60, trainLength: 110 },
-  TRA: { low: "板橋・新竹", high: "松山・基隆", headway: 420, speed: 14, dwell: 45, trainLength: 160 },
-  HSR: { low: "板橋・左營", high: "南港", headway: 600, speed: 20, dwell: 90, trainLength: 200 },
+  BL: { ...metro, headway: 240 },
+  BR: { headway: 180, speed: 10, dwell: 25, trainLength: 75 },
+  R: { ...metro, headway: 300 },
+  "R-XB": { ...metro, headway: 600, speed: 9, trainLength: 70 },
+  G: { ...metro, headway: 300 },
+  "G-XBT": { ...metro, headway: 600, speed: 9, trainLength: 70 },
+  "O-HL": { ...metro, headway: 600 },
+  "O-LZ": { ...metro, headway: 600 },
+  Y: { ...metro, headway: 360, trainLength: 90 },
+  A: { headway: 600, speed: 15, dwell: 50, trainLength: 110 },
+  V: lightRail,
+  K: lightRail,
+  TRA: { headway: 420, speed: 14, dwell: 45, trainLength: 160 },
+  HSR: { headway: 600, speed: 20, dwell: 90, trainLength: 200 },
 };
 
 export type Line = CityLine & {
@@ -36,26 +41,31 @@ export type Line = CityLine & {
   towards: { forward: string; backward: string };
 };
 
-const stationNumber = (ref: string) => Number(ref.replace(/^\D+/, "")) || NaN;
+/** A legend entry: one line as riders know it, possibly several services. */
+export type LineGroup = { id: string; name: string; color: string; services: string[] };
 
 /** Attach path math and direction names to the lines from the city data. */
 export function prepareLines(lines: readonly CityLine[]): Line[] {
   return lines
-    .filter((l) => lineConfig[l.id])
-    .map((l) => {
-      const path = trackPath(l.pts);
-      const config = lineConfig[l.id];
-      let forwardIsHigh: boolean;
-      const numbered = l.stations.map((st) => ({ s: st.s, n: stationNumber(st.ref) })).filter((x) => !Number.isNaN(x.n));
-      if (l.kind === "metro" && numbered.length >= 2) {
-        forwardIsHigh = numbered.at(-1)!.n > numbered[0].n;
-      } else if (l.kind === "metro") {
-        // A single station (the Airport MRT terminus): the line runs away from it.
-        forwardIsHigh = (l.stations[0]?.s ?? 0) < path.length / 2;
-      } else {
-        forwardIsHigh = path.pointAt(path.length).x > path.pointAt(0).x; // eastwards
-      }
-      const [forward, backward] = forwardIsHigh ? [config.high, config.low] : [config.low, config.high];
-      return { ...l, path, config, towards: { forward: `往${forward}`, backward: `往${backward}` } };
-    });
+    .filter((l) => lineConfig[l.id] && l.pts.length >= 4)
+    .map((l) => ({
+      ...l,
+      path: trackPath(l.pts),
+      config: lineConfig[l.id],
+      towards: { forward: `往${l.towards.forward}`, backward: `往${l.towards.backward}` },
+    }));
+}
+
+export function lineGroups(lines: readonly Line[]): LineGroup[] {
+  const groups = new Map<string, LineGroup>();
+  for (const l of lines) {
+    const g = groups.get(l.group);
+    if (g) {
+      g.services.push(l.id);
+      if (l.id === l.group) Object.assign(g, { name: l.name, color: l.color });
+    } else {
+      groups.set(l.group, { id: l.group, name: l.name.replace(/（.*）$/, ""), color: l.color, services: [l.id] });
+    }
+  }
+  return [...groups.values()];
 }

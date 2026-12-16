@@ -54,7 +54,7 @@ export function useTransit(lines: readonly Line[] | null) {
     (now: number): TrainState[] => {
       if (!lines) return [];
       return lines.flatMap((line) => {
-        const live = feed?.mode === "live" ? liveTrains(line, feed, now) : null;
+        const live = feed?.mode === "live" ? liveTrains(line, feed, now, lines) : null;
         return live ?? simulateLine(line, now);
       });
     },

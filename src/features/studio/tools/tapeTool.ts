@@ -51,7 +51,6 @@ export const tapeTool: Tool = {
     idle: "點擊第一點開始量距離，會吸附端點、中點與軸向",
     busy: "點第二點量距離；再點開始新量測；Esc 清除",
   },
-  leftButtonOrbits: true,
 
   onMove({ pick }, editor) {
     if (!pick) return;

@@ -101,10 +101,14 @@ src/
 
 ## 其他練功方向（之後再挑）
 
-- [x] **CyberTwin 接真實資料**：台北車站周邊 OSM 精簡模型（`scripts/twin/build-taipei-main.mjs`），列車用 InstancedMesh；`/api/transit` 在有 TDX 金鑰時取臺鐵 TrainLiveBoard、北捷 LiveBoard，否則依班距模擬
+- [x] **CyberTwin 接真實資料**：OSM 精簡模型，列車用 InstancedMesh；`/api/transit` 在有 TDX 金鑰時取臺鐵 TrainLiveBoard、北捷 LiveBoard，否則依班距模擬
+  - [x] 全臺北市：12 區區界、約 7.8 萬棟建築切成 500 m 二進位區塊（`scripts/twin/build-taipei-city.mjs`），依鏡頭串流載入、離開就釋放；整個路網含分支線
+  - [x] 滑鼠操作與建模頁統一：左鍵選取、中鍵平移、右鍵旋轉
   - [ ] 拿到 TDX 金鑰後實測即時解析（欄位名稱是照文件寫的，還沒用真資料驗證）
   - [ ] 北捷官方列車位置 API（需申請）可取代由到站時間反推的位置
-  - [ ] 路線改成地下（剖面或半透明地面），範圍擴大到全市
+  - [ ] 路線改成地下（剖面或半透明地面）
+  - [ ] 觸控板操作（沒有中鍵）：例如 Shift + 右鍵平移；「回到正北」按鈕
+  - [ ] 建模頁左鍵拖曳框選
 - [ ] **物理小遊戲**：`@react-three/rapier` 做駕駛或疊積木
 - [ ] **Shader 練習**：自訂 GLSL 做水面、霓虹城市、粒子
 - [ ] **程序化城市**：用演算法生成路網和建築，可以和 Twin 結合

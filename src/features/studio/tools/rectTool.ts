@@ -111,7 +111,6 @@ export const rectTool: Tool = {
     idle: "點擊第一個角；點在面上就畫在那個面上",
     busy: "點對角完成；或輸入「寬,深」後按 Enter；Esc 取消",
   },
-  leftButtonOrbits: true,
 
   onMove({ pick }, editor) {
     if (!pick) return;

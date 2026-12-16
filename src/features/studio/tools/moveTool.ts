@@ -60,7 +60,6 @@ export const moveTool: Tool = {
     idle: "點選取的物件（或任一面／邊）當基準點開始移動",
     busy: "點目標位置；可輸入距離按 Enter；Esc 取消",
   },
-  leftButtonOrbits: true,
   hoverTargets: ["face", "edge", "group"],
 
   onMove({ pick }, editor) {
