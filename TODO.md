@@ -101,7 +101,10 @@ src/
 
 ## 其他練功方向（之後再挑）
 
-- [ ] **CyberTwin 接真實資料**：台灣 TDX 公共運輸 API，練座標轉換和 instancing（一次畫上千輛車）
+- [x] **CyberTwin 接真實資料**：台北車站周邊 OSM 精簡模型（`scripts/twin/build-taipei-main.mjs`），列車用 InstancedMesh；`/api/transit` 在有 TDX 金鑰時取臺鐵 TrainLiveBoard、北捷 LiveBoard，否則依班距模擬
+  - [ ] 拿到 TDX 金鑰後實測即時解析（欄位名稱是照文件寫的，還沒用真資料驗證）
+  - [ ] 北捷官方列車位置 API（需申請）可取代由到站時間反推的位置
+  - [ ] 路線改成地下（剖面或半透明地面），範圍擴大到全市
 - [ ] **物理小遊戲**：`@react-three/rapier` 做駕駛或疊積木
 - [ ] **Shader 練習**：自訂 GLSL 做水面、霓虹城市、粒子
 - [ ] **程序化城市**：用演算法生成路網和建築，可以和 Twin 結合

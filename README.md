@@ -4,10 +4,10 @@
 
 專案目前分成兩個方向：
 
-- **CyberTwin**：以 3D 場景呈現示意捷運路線、車站與列車。
+- **CyberTwin**：台北車站周邊的精簡 3D 模型（OpenStreetMap），捷運、臺鐵、高鐵列車在路線上移動。
 - **3D 小遊戲**：透過晶體收集遊戲，練習 3D 場景、鍵盤操作與物件互動。
 
-> 目前 CyberTwin 使用靜態示意資料，尚未連接真實交通資訊。
+> 列車預設依班距模擬；在 `.env.local` 設定 TDX 金鑰後，臺鐵與北捷改用 TDX 即時資料推算位置。
 
 ---
 
@@ -15,10 +15,29 @@
 
 ### CyberTwin
 
-- 以 3D 場景呈現示意城市、捷運路線、車站和列車
-- 可拖曳旋轉場景，也可使用滾輪縮放
-- 點選車站查看站點資訊
-- 標示目前為靜態示意場景，非即時交通資料
+- 台北車站周邊約 700 公尺內的建築（約 2000 棟）與 7 條路線，資料來自 OpenStreetMap
+- 列車依班距模擬；有 TDX 金鑰時，臺鐵與北捷改用即時資料（高鐵、機捷仍為模擬）
+- 點列車看方向與下一站，點車站看各方向下一班的時間
+- 路線圖例可以開關各條路線
+- 拖曳旋轉、右鍵平移、滾輪縮放
+
+#### 接上 TDX 即時資料
+
+1. 到 [TDX 運輸資料流通服務](https://tdx.transportdata.tw/) 註冊會員，取得 Client Id 與 Client Secret
+2. 在專案根目錄建立 `.env.local`（已被 git 忽略）：
+
+   ```bash
+   TDX_CLIENT_ID=你的-client-id
+   TDX_CLIENT_SECRET=你的-client-secret
+   ```
+
+3. 重新啟動 `npm run dev`。金鑰只在伺服器端（`/api/transit`）使用，不會送到瀏覽器
+
+#### 重建地圖資料
+
+```bash
+node scripts/twin/build-taipei-main.mjs   # 從 Overpass API 下載，輸出 public/data/twin/taipei-main.json
+```
 
 ### 小遊戲：晶體收集
 
@@ -86,7 +105,8 @@ http://localhost:3000
 | --- | --- |
 | `/` | 首頁：會動的 3D 城市模型 |
 | `/studio` | 建模工作區（類 SketchUp，開發中） |
-| `/twin` | CyberTwin 捷運示意場景 |
+| `/twin` | CyberTwin：台北車站周邊 3D 模型與列車位置 |
+| `/api/transit` | 列車資料（有 TDX 金鑰時為即時，否則回報使用模擬） |
 | `/game` | 晶體收集小遊戲 |
 | `/learn-3d` | Three.js / React Three Fiber 基礎場景 |
 
@@ -117,17 +137,18 @@ src/
 - [x] 建立 Three.js / React Three Fiber 基礎場景
 - [x] 建立晶體收集小遊戲原型
 - [x] 建立 CyberTwin 靜態示意場景
-- [ ] 串接公開交通資料
-- [ ] 將交通資料座標轉換為 3D 場景位置
-- [ ] 評估地圖與地理空間資料的整合方式
+- [x] 串接公開交通資料（TDX：臺鐵、北捷）
+- [x] 將交通資料座標轉換為 3D 場景位置
+- [x] 地圖資料改用 OpenStreetMap（Google 地圖條款不允許擷取 3D 圖磚幾何）
 
 ---
 
 ## ⚠️ 資料與場景說明
 
-目前 CyberTwin 中的路線、車站、列車和位置皆為**靜態示意資料**，不代表真實交通系統，也不提供即時交通資訊。
-
-未來若串接公開交通資料，會依資料來源、更新頻率、授權條款與資料精度調整實作方式。
+- 地圖資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors，以 ODbL 授權。約六成建築沒有高度資料，高度依建築類型估算
+- 路線畫在地面上（實際多在地下），只是示意
+- 沒有 TDX 金鑰時，列車位置依班距模擬，**不是即時位置**
+- 有金鑰時，位置由 TDX 的車站狀態與預估到站時間推算，不是 GPS 位置；高鐵與機場捷運沒有公開的即時位置，一律模擬
 
 ---
 

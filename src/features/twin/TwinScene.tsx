@@ -1,162 +1,256 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useFrame } from "@react-three/fiber";
 import { Html, Line, OrbitControls } from "@react-three/drei";
+import { Color, DoubleSide, Object3D, type InstancedMesh, type Mesh } from "three";
 import { SceneCanvas } from "@/shared/three/SceneCanvas";
 import { palette } from "@/shared/three/palette";
-import { buildings, stations } from "./data";
+import { buildingsGeometry } from "./city/buildingsGeometry";
+import type { CityData } from "./city/types";
+import type { Line as TransitLine } from "./transit/lines";
+import type { TrainState } from "./transit/types";
 import styles from "./twin.module.css";
 
-function CityBuildings() {
+export type Selection = { kind: "train"; id: string } | { kind: "station"; name: string } | null;
+
+const MAX_TRAINS = 256;
+const RAIL_Y = 1.5;
+const TRAIN_Y = 7;
+
+function Ground({ city }: { city: CityData }) {
+  return (
+    <group rotation-x={-Math.PI / 2}>
+      {/* The modelled district, and a fainter disc out to where the lines fade. */}
+      <mesh position-z={-0.4}>
+        <circleGeometry args={[city.railRadius, 96]} />
+        <meshBasicMaterial color="#1f2848" />
+      </mesh>
+      <mesh position-z={-0.2}>
+        <circleGeometry args={[city.buildingRadius + 40, 96]} />
+        <meshStandardMaterial color="#27315a" roughness={1} />
+      </mesh>
+    </group>
+  );
+}
+
+function Buildings({ city }: { city: CityData }) {
+  const geometry = useMemo(() => buildingsGeometry(city.buildings), [city]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh geometry={geometry}>
+      <meshStandardMaterial vertexColors roughness={0.85} metalness={0.05} />
+    </mesh>
+  );
+}
+
+function Rails({ lines, hidden }: { lines: readonly TransitLine[]; hidden: ReadonlySet<string> }) {
   return (
     <>
-      {buildings.map((b, index) => (
-        <mesh key={index} position={[b.x, b.height / 2, b.z]} castShadow receiveShadow>
-          <boxGeometry args={[b.width, b.height, b.depth]} />
-          <meshStandardMaterial
-            color={index % 2 === 0 ? palette.fog : palette.fogDark}
-            roughness={0.85}
-          />
-        </mesh>
-      ))}
+      {lines.map((line) => {
+        if (hidden.has(line.id)) return null;
+        const points: [number, number, number][] = [];
+        for (let i = 0; i < line.pts.length; i += 2) points.push([line.pts[i], RAIL_Y, line.pts[i + 1]]);
+        const width = line.kind === "metro" ? 3.5 : 3;
+        return (
+          <group key={line.id}>
+            <Line points={points} color={line.color} lineWidth={width} transparent opacity={0.95} />
+            {/* Ghost pass: the route stays faintly visible where buildings hide it. */}
+            <Line points={points} color={line.color} lineWidth={width} transparent opacity={0.3} depthTest={false} depthWrite={false} renderOrder={10} />
+          </group>
+        );
+      })}
     </>
   );
 }
 
-function StationMarker({
-  x,
-  name,
+function Stations({
+  city,
   selected,
   onSelect,
   labels,
 }: {
-  x: number;
-  name: string;
-  selected: boolean;
-  onSelect: () => void;
+  city: CityData;
+  selected: Selection;
+  onSelect: (s: Selection) => void;
   labels: RefObject<HTMLDivElement | null>;
 }) {
   return (
-    <group>
-      <mesh position={[x, 0.16, 0]} receiveShadow>
-        <boxGeometry args={[0.9, 0.24, 1.8]} />
-        <meshStandardMaterial color={selected ? "#3b5f86" : "#2c3858"} />
-      </mesh>
+    <>
+      {city.stations.map((st) => {
+        const active = selected?.kind === "station" && selected.name === st.name;
+        const major = st.kinds.length > 1;
+        return (
+          <group key={st.name} position={[st.x, 0, st.z]}>
+            <mesh
+              position-y={6}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect({ kind: "station", name: st.name });
+              }}
+              onPointerOver={() => (document.body.style.cursor = "pointer")}
+              onPointerOut={() => (document.body.style.cursor = "")}
+            >
+              <cylinderGeometry args={[major ? 26 : 16, major ? 26 : 16, 12, 24]} />
+              <meshStandardMaterial
+                color={active ? palette.wire : palette.paper}
+                emissive={active ? palette.wire : "#000000"}
+                emissiveIntensity={active ? 0.6 : 0}
+                transparent
+                opacity={0.9}
+              />
+            </mesh>
+            <Html portal={labels as RefObject<HTMLElement>} position={[0, 30, 0]} center zIndexRange={[5, 0]}>
+              <button
+                type="button"
+                className={`${styles.label} ${major ? styles.labelMajor : ""} ${active ? styles.labelSelected : ""}`}
+                onClick={() => onSelect({ kind: "station", name: st.name })}
+              >
+                {st.name}
+              </button>
+            </Html>
+          </group>
+        );
+      })}
+    </>
+  );
+}
 
-      <mesh
-        position={[x, 0.48, 0]}
-        onClick={(event) => {
-          event.stopPropagation();
-          onSelect();
+const dummy = new Object3D();
+const tint = new Color();
+
+/** All trains as one instanced mesh, repositioned every frame from the transit model. */
+function Trains({
+  lines,
+  hidden,
+  trainsAt,
+  selected,
+  onSelect,
+}: {
+  lines: readonly TransitLine[];
+  hidden: ReadonlySet<string>;
+  trainsAt: (now: number) => TrainState[];
+  selected: Selection;
+  onSelect: (s: Selection) => void;
+}) {
+  const mesh = useRef<InstancedMesh>(null);
+  const ghost = useRef<InstancedMesh>(null);
+  const marker = useRef<Mesh>(null);
+  const shown = useRef<TrainState[]>([]);
+  const byId = useMemo(() => new Map(lines.map((l) => [l.id, l])), [lines]);
+
+  useFrame(({ clock }) => {
+    const m = mesh.current;
+    if (!m) return;
+    const trains = trainsAt(Date.now() / 1000).filter((t) => !hidden.has(t.lineId)).slice(0, MAX_TRAINS);
+    shown.current = trains;
+    let selectedAt: { x: number; z: number } | null = null;
+    trains.forEach((t, i) => {
+      const line = byId.get(t.lineId)!;
+      const p = line.path.pointAt(t.s);
+      dummy.position.set(p.x, TRAIN_Y, p.z);
+      dummy.rotation.set(0, p.heading, 0);
+      // Slightly oversized across so trains stay visible from far away (schematic).
+      dummy.scale.set(line.config.trainLength, 10, 14);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+      const isSelected = selected?.kind === "train" && selected.id === t.id;
+      m.setColorAt(i, isSelected ? tint.set(palette.paper) : tint.set(line.color));
+      if (isSelected) selectedAt = p;
+    });
+    m.count = trains.length;
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    // The ghost copy shares the same instance buffers.
+    const g = ghost.current;
+    if (g) {
+      g.instanceMatrix = m.instanceMatrix;
+      g.instanceColor = m.instanceColor;
+      g.count = m.count;
+    }
+
+    const ring = marker.current;
+    if (ring) {
+      ring.visible = !!selectedAt;
+      if (selectedAt) {
+        const { x, z } = selectedAt as { x: number; z: number };
+        ring.position.set(x, TRAIN_Y + 14 + Math.sin(clock.elapsedTime * 3) * 3, z);
+      }
+    }
+  });
+
+  return (
+    <>
+      <instancedMesh
+        ref={mesh}
+        args={[undefined, undefined, MAX_TRAINS]}
+        frustumCulled={false}
+        onClick={(e) => {
+          e.stopPropagation();
+          const t = e.instanceId !== undefined ? shown.current[e.instanceId] : undefined;
+          if (t) onSelect({ kind: "train", id: t.id });
         }}
         onPointerOver={() => (document.body.style.cursor = "pointer")}
         onPointerOut={() => (document.body.style.cursor = "")}
       >
-        <cylinderGeometry args={[0.25, 0.25, 0.28, 24]} />
-        <meshStandardMaterial
-          color={selected ? palette.wire : "#9aa8c8"}
-          emissive={selected ? palette.wire : "#000000"}
-          emissiveIntensity={selected ? 0.6 : 0}
-        />
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial roughness={0.4} metalness={0.2} emissive="#ffffff" emissiveIntensity={0.08} />
+      </instancedMesh>
+      {/* Ghost pass: trains behind buildings show through faintly (not clickable). */}
+      <instancedMesh ref={ghost} args={[undefined, undefined, MAX_TRAINS]} frustumCulled={false} renderOrder={11} raycast={() => null}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial transparent opacity={0.45} depthTest={false} depthWrite={false} />
+      </instancedMesh>
+      {/* Marker bobbing above the selected train. */}
+      <mesh ref={marker} rotation-x={Math.PI} visible={false} renderOrder={12}>
+        <coneGeometry args={[9, 18, 4]} />
+        <meshBasicMaterial color={palette.wire} side={DoubleSide} depthTest={false} />
       </mesh>
-
-      {/* Labels render into a DOM overlay (portal) — see threejs-react-three-fiber skill on Html */}
-      <Html portal={labels as RefObject<HTMLElement>} position={[x, 1, 0]} center distanceFactor={10}>
-        <div className={`${styles.label} ${selected ? styles.labelSelected : ""}`}>{name}</div>
-      </Html>
-    </group>
-  );
-}
-
-function Train() {
-  return (
-    <group position={[0.65, 0.55, 0]}>
-      {[0, 1].map((car) => (
-        <group key={car} position={[car * 1.15, 0, 0]}>
-          <mesh castShadow>
-            <boxGeometry args={[1.1, 0.62, 0.72]} />
-            <meshStandardMaterial color={palette.paper} metalness={0.35} roughness={0.35} />
-          </mesh>
-          <mesh position={[0, 0.06, 0.367]}>
-            <boxGeometry args={[0.72, 0.24, 0.025]} />
-            <meshStandardMaterial
-              color={palette.wire}
-              emissive={palette.wire}
-              emissiveIntensity={0.5}
-            />
-          </mesh>
-          <mesh position={[0.48, -0.14, 0.38]}>
-            <boxGeometry args={[0.1, 0.08, 0.03]} />
-            <meshStandardMaterial
-              color={palette.signal}
-              emissive={palette.signal}
-              emissiveIntensity={2}
-              toneMapped={false}
-            />
-          </mesh>
-        </group>
-      ))}
-    </group>
+    </>
   );
 }
 
 export default function TwinScene({
-  selectedId,
+  city,
+  lines,
+  hidden,
+  trainsAt,
+  selected,
   onSelect,
   labels,
 }: {
-  selectedId: string;
-  onSelect: (id: string) => void;
+  city: CityData;
+  lines: readonly TransitLine[];
+  hidden: ReadonlySet<string>;
+  trainsAt: (now: number) => TrainState[];
+  selected: Selection;
+  onSelect: (s: Selection) => void;
   labels: RefObject<HTMLDivElement | null>;
 }) {
   return (
-    <SceneCanvas camera={{ position: [8, 8, 10], fov: 46 }}>
-      <fog attach="fog" args={[palette.night, 16, 34]} />
-      <hemisphereLight args={[palette.sky, palette.fogDark, 2.2]} />
-      <ambientLight intensity={0.35} color={palette.sky} />
-      <directionalLight
-        position={[-6, 8, 5]}
-        intensity={3}
-        color="#ffd3a1"
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-8}
-        shadow-camera-right={8}
-        shadow-camera-top={8}
-        shadow-camera-bottom={-8}
-      />
+    <SceneCanvas
+      camera={{ position: [-420, 1450, 1150], fov: 40, near: 5, far: 12000 }}
+      shadows={false}
+      onPointerMissed={() => onSelect(null)}
+    >
+      <fog attach="fog" args={[palette.night, 2600, 5600]} />
+      <hemisphereLight args={[palette.sky, palette.fogDark, 1.7]} />
+      <directionalLight position={[-600, 900, 400]} intensity={2.2} color="#ffd9b0" />
+      <directionalLight position={[500, 300, -700]} intensity={0.6} color={palette.sky} />
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
-        <planeGeometry args={[40, 40]} />
-        <meshStandardMaterial color="#2b3560" />
-      </mesh>
-      <gridHelper args={[12, 12, "#3a4870", "#2a3456"]} position={[0, 0.01, 0]} />
-
-      <CityBuildings />
-
-      <Line points={[[-5, 0.1, 0], [5, 0.1, 0]]} color={palette.signal} lineWidth={3} />
-      <Line points={[[-5, 0.08, -0.18], [5, 0.08, -0.18]]} color="#9aa8c8" lineWidth={1} />
-      <Line points={[[-5, 0.08, 0.18], [5, 0.08, 0.18]]} color="#9aa8c8" lineWidth={1} />
-
-      {stations.map((station) => (
-        <StationMarker
-          key={station.id}
-          x={station.x}
-          name={station.name}
-          selected={selectedId === station.id}
-          onSelect={() => onSelect(station.id)}
-          labels={labels}
-        />
-      ))}
-
-      <Train />
+      <Ground city={city} />
+      <Buildings city={city} />
+      <Rails lines={lines} hidden={hidden} />
+      <Stations city={city} selected={selected} onSelect={onSelect} labels={labels} />
+      <Trains lines={lines} hidden={hidden} trainsAt={trainsAt} selected={selected} onSelect={onSelect} />
 
       <OrbitControls
         makeDefault
-        target={[0, 0.5, 0]}
-        minDistance={6}
-        maxDistance={18}
-        maxPolarAngle={Math.PI / 2.05}
+        enableDamping
+        target={[0, 0, 0]}
+        minDistance={120}
+        maxDistance={3600}
+        maxPolarAngle={Math.PI / 2 - 0.08}
       />
     </SceneCanvas>
   );
