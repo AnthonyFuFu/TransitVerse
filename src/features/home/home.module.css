@@ -1,0 +1,76 @@
+/* Scrim keeps hero copy legible over the moving scene without a glass slab. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    rgba(18, 24, 48, 0.86) 0%,
+    rgba(18, 24, 48, 0.55) 32%,
+    transparent 58%
+  );
+}
+
+.hero {
+  position: fixed;
+  z-index: 5;
+  left: clamp(20px, 7vw, 112px);
+  top: 50%;
+  translate: 0 -58%;
+  width: min(560px, calc(100vw - 40px));
+}
+
+.title {
+  font-size: var(--text-display);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.lede {
+  max-width: 34em;
+  margin-top: var(--space-5) !important;
+  color: var(--color-paper-muted);
+  font-size: var(--text-lg);
+  line-height: 1.65;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.hero {
+  animation: rise 700ms var(--ease-spring) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (max-width: 900px) {
+  .scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(18, 24, 48, 0.88) 0%,
+      rgba(18, 24, 48, 0.6) 45%,
+      transparent 75%
+    );
+  }
+
+  .hero {
+    top: calc(var(--edge) + 72px);
+    translate: none;
+  }
+
+  .lede {
+    font-size: var(--text-base);
+  }
+}

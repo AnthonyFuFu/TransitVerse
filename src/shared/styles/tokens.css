@@ -1,0 +1,67 @@
+/*
+ * TransitVerse design tokens — 「黃昏的城市模型」
+ * Single source of truth. Three.js colours mirror these in src/shared/three/palette.ts.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Palette */
+  --color-night: #1b2340; /* 夜靛：天空 / 底色 */
+  --color-night-deep: #121830;
+  --color-fog: #4a5b82; /* 霧藍：建築、地面 */
+  --color-paper: #eef1f6; /* 紙白：文字 */
+  --color-paper-muted: rgba(238, 241, 246, 0.68);
+  --color-paper-faint: rgba(238, 241, 246, 0.42);
+  --color-signal: #ffb547; /* 號誌琥珀：唯一強調色 */
+  --color-signal-ink: #2a1a00;
+  --color-wire: #8ad4ff; /* 線框青：選取 / 吸附 */
+
+  /* Type */
+  --font-sans: var(--font-instrument), var(--font-noto-tc), "PingFang TC",
+    "Microsoft JhengHei", system-ui, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-display: clamp(2.6rem, 6.4vw, 5.2rem);
+  --leading-tight: 1.12;
+  --leading-body: 1.7;
+
+  /* Glass material (see .claude/skills/glass-ui) */
+  --glass-saturate: 180%;
+  --glass-tint-1: rgba(32, 41, 72, 0.38);
+  --glass-tint-2: rgba(27, 35, 64, 0.5);
+  --glass-tint-3: rgba(22, 29, 54, 0.72);
+  --glass-blur-1: 16px;
+  --glass-blur-2: 24px;
+  --glass-blur-3: 32px;
+  --glass-fallback: rgba(24, 31, 58, 0.94);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 10px 36px rgba(6, 9, 22, 0.32);
+  --glass-hover: rgba(255, 255, 255, 0.06);
+  --glass-press: rgba(255, 255, 255, 0.1);
+
+  /* Radii — concentric: inner = outer − padding */
+  --radius-dock: 26px;
+  --radius-panel: 22px;
+  --radius-control: 14px;
+  --radius-chip: 999px;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --edge: clamp(16px, 3vw, 32px); /* distance of floating chrome from viewport edge */
+  --dock-safe: 104px; /* keep floating panels clear of the dock */
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+}

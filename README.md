@@ -84,10 +84,11 @@ http://localhost:3000
 
 | 路徑 | 說明 |
 | --- | --- |
-| `/` | 專案首頁 |
-| `/learn-3d` | Three.js / React Three Fiber 基礎場景 |
+| `/` | 首頁：會動的 3D 城市模型 |
+| `/studio` | 建模工作區（類 SketchUp，開發中） |
+| `/twin` | CyberTwin 捷運示意場景 |
 | `/game` | 晶體收集小遊戲 |
-| `/twin` | CyberTwin 靜態示意場景 |
+| `/learn-3d` | Three.js / React Three Fiber 基礎場景 |
 
 ---
 
@@ -95,24 +96,18 @@ http://localhost:3000
 
 ```text
 src/
-├── app/
-│   ├── game/
-│   │   └── page.tsx
-│   ├── learn-3d/
-│   │   └── page.tsx
-│   ├── twin/
-│   │   └── page.tsx
-│   ├── globals.css
-│   ├── layout.tsx
-│   └── page.tsx
-└── components/
-    ├── game/
-    │   └── CollectGame.tsx
-    ├── three/
-    │   └── BasicScene.tsx
-    └── twin/
-        └── TransitTwinScene.tsx
+├── app/            # 路由外殼（每個 page 只組裝 feature 的 View）
+├── shared/
+│   ├── ui/         # 玻璃元件、Dock、Stage
+│   ├── three/      # 共用 SceneCanvas、palette
+│   ├── hooks/
+│   └── styles/     # design tokens
+└── features/
+    ├── home/  studio/  twin/  game/  learn/
 ```
+
+3D 場景一律用 `next/dynamic`（`ssr: false`）非同步載入；外殼（品牌、Dock）在換頁時常駐不重繪。
+詳細架構與待辦見 [TODO.md](TODO.md)。
 
 ---
 

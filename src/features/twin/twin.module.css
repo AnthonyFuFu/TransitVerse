@@ -1,0 +1,84 @@
+.labelLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Many labels on screen at once: solid tint, no backdrop blur (glass-ui performance rule). */
+.label {
+  padding: 3px 9px;
+  border-radius: var(--radius-chip);
+  background: rgba(18, 24, 48, 0.82);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: var(--color-paper-muted);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.labelSelected {
+  color: var(--color-night-deep);
+  background: var(--color-wire);
+  box-shadow: none;
+}
+
+.panel {
+  position: fixed;
+  z-index: 10;
+  top: calc(var(--edge) + 58px);
+  right: var(--edge);
+  width: 280px;
+}
+
+.panel h2 {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.panel dl {
+  display: grid;
+  margin: var(--space-4) 0 0;
+}
+
+.panel dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: var(--text-sm);
+}
+
+.panel dt {
+  color: var(--color-paper-muted);
+}
+
+.panel dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.note {
+  margin-top: var(--space-3) !important;
+  color: var(--color-paper-faint);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+@media (max-width: 760px) {
+  .panel {
+    top: auto;
+    left: var(--edge);
+    right: var(--edge);
+    bottom: var(--dock-safe);
+    width: auto;
+    padding: var(--space-4);
+  }
+
+  .panel dl,
+  .note {
+    display: none;
+  }
+}

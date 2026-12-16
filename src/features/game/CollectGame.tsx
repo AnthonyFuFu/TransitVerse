@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import type { Mesh } from "three";
+import { SceneCanvas } from "@/shared/three/SceneCanvas";
+import { palette } from "@/shared/three/palette";
+import { glassClass, GlassButton, GlassPanel } from "@/shared/ui/Glass";
+import styles from "./game.module.css";
 
 const ITEMS = [
   { x: -3, z: -3 },
@@ -24,9 +28,9 @@ function Player({
   playerRef: React.RefObject<Mesh | null>;
 }) {
   return (
-    <mesh ref={playerRef} position={[0, 0.45, 0]}>
+    <mesh ref={playerRef} position={[0, 0.45, 0]} castShadow>
       <boxGeometry args={[0.8, 0.8, 0.8]} />
-      <meshStandardMaterial color="#61e6c2" roughness={0.35} />
+      <meshStandardMaterial color={palette.wire} roughness={0.35} />
     </mesh>
   );
 }
@@ -46,12 +50,12 @@ function Collectible({
   });
 
   return (
-    <mesh ref={itemRef} position={position}>
+    <mesh ref={itemRef} position={position} castShadow>
       <octahedronGeometry args={[0.35]} />
       <meshStandardMaterial
-        color="#ffc857"
-        emissive="#7a4d00"
-        emissiveIntensity={0.35}
+        color={palette.signal}
+        emissive={palette.signal}
+        emissiveIntensity={0.45}
         metalness={0.35}
         roughness={0.25}
       />
@@ -147,19 +151,26 @@ function GameWorld({ collected, onCollect, finished }: GameWorldProps) {
 
   return (
     <>
-      <color attach="background" args={["#0b1020"]} />
-
-      <ambientLight intensity={1.5} />
-      <directionalLight position={[3, 7, 4]} intensity={2} />
+      <hemisphereLight args={[palette.sky, palette.fogDark, 2.2]} />
+      <directionalLight
+        position={[-4, 8, 4]}
+        intensity={3}
+        color="#ffd3a1"
+        castShadow
+        shadow-camera-left={-6}
+        shadow-camera-right={6}
+        shadow-camera-top={6}
+        shadow-camera-bottom={-6}
+      />
 
       {/* 地面 */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[10, 10]} />
-        <meshStandardMaterial color="#172433" roughness={0.9} />
+        <meshStandardMaterial color="#26304f" roughness={0.9} />
       </mesh>
 
       {/* 場地格線 */}
-      <gridHelper args={[10, 10, "#476071", "#253746"]} position={[0, 0.02, 0]} />
+      <gridHelper args={[10, 10, "#4a5b82", "#33415f"]} position={[0, 0.02, 0]} />
 
       <Player playerRef={playerRef} />
 
@@ -193,29 +204,30 @@ export default function CollectGame() {
   }
 
   return (
-    <div className="game-stage">
-      <Canvas camera={{ position: [0, 8, 9], fov: 50 }}>
+    <>
+      <SceneCanvas camera={{ position: [0, 8, 9], fov: 50 }}>
         <GameWorld
           key={runId}
           collected={collected}
           onCollect={handleCollect}
           finished={finished}
         />
-      </Canvas>
+      </SceneCanvas>
 
-      <div className="game-hud">
-        <span>晶體：{collected.length} / {ITEMS.length}</span>
-        <span>操作：WASD 或方向鍵</span>
+      <div className={`${glassClass(1)} ${styles.score}`} aria-live="polite">
+        已收集 <strong>{collected.length}</strong> / {ITEMS.length}
       </div>
 
       {finished && (
-        <div className="game-result">
-          <p>完成！你收集了所有晶體。</p>
-          <button type="button" onClick={restartGame}>
-            再玩一次
-          </button>
+        <div className={styles.resultLayer}>
+          <GlassPanel level={3} className={styles.result} role="dialog" aria-label="遊戲完成">
+            <p>五個晶體都收集到了。</p>
+            <GlassButton variant="signal" onClick={restartGame} autoFocus>
+              再玩一次
+            </GlassButton>
+          </GlassPanel>
         </div>
       )}
-    </div>
+    </>
   );
 }

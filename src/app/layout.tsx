@@ -1,38 +1,39 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import type { Metadata, Viewport } from "next";
+import { Instrument_Sans, Noto_Sans_TC } from "next/font/google";
+import { AppDock, Brand } from "@/shared/ui/AppDock";
 import "./globals.css";
+
+const instrument = Instrument_Sans({
+  subsets: ["latin"],
+  variable: "--font-instrument",
+  display: "swap",
+});
+
+// CJK fonts ship as many unicode-range slices; don't preload them all.
+const notoTC = Noto_Sans_TC({
+  weight: ["400", "500", "700"],
+  variable: "--font-noto-tc",
+  display: "swap",
+  preload: false,
+});
 
 export const metadata: Metadata = {
   title: "TransitVerse",
-  description: "探索交通數位分身與 3D 互動世界。",
+  description: "在瀏覽器裡建模、探索交通 3D 場景的練習專案。",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: "#1b2340",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="zh-Hant">
+    <html lang="zh-Hant" className={`${instrument.variable} ${notoTC.variable}`}>
       <body>
-        <header className="site-header">
-          <Link className="brand" href="/">
-            Transit<span>Verse</span>
-          </Link>
-
-          <nav className="navigation" aria-label="主要導覽">
-            <Link href="/">首頁</Link>
-            <Link href="/learn-3d">3D 基礎</Link>
-            <Link href="/twin">CyberTwin</Link>
-            <Link href="/game">小遊戲</Link>
-          </nav>
-        </header>
-
+        {/* The shell stays mounted across client-side navigations; only `children` swaps. */}
+        <Brand />
         <main>{children}</main>
-
-        <footer className="site-footer">
-          TransitVerse — 3D transit experiments
-        </footer>
+        <AppDock />
       </body>
     </html>
   );
