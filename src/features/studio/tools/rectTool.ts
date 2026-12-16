@@ -4,7 +4,8 @@ import { addEdge, addFace, ensureVertex, type PointRef } from "../core/operation
 import type { Vec3 } from "../core/types";
 import { add, dot, intersectRayPlane, planeAxes, scale, sub, type V3 } from "../core/vec";
 import type { EditorState } from "../store/editorStore";
-import { infer, snapCaption, type Snap } from "./inference";
+import { alignPoint, planeAxesOf, snapCaption, type Snap } from "./inference";
+import { inferTracked as infer, trackedPoints } from "./tracking";
 import { formatLength } from "./preview";
 import type { Pick, Tool } from "./types";
 
@@ -29,7 +30,8 @@ function reset(editor: EditorState) {
 }
 
 function planeFor(snap: Snap, pick: Pick, editor: EditorState): Plane {
-  const faceId = snap.faceId ?? (pick.hit.kind === "face" ? pick.hit.id : undefined);
+  const faceId =
+    snap.faceId ?? (pick.hit.kind === "face" ? pick.hit.id : pick.hit.kind === "foreign" ? pick.hit.faceId : undefined);
   const face = faceId ? editor.doc.faces[faceId] : undefined;
   const normal: V3 = face ? faceNormal(editor.doc, face) : [0, 1, 0];
   return { origin: snap.point, normal, ...planeAxes(normal) };
@@ -50,7 +52,13 @@ function secondCorner(pick: Pick, editor: EditorState): Snap | null {
     };
   }
   const point = intersectRayPlane(pick.ray, plane.origin, plane.normal);
-  return point ? { point, kind: "typed" } : null;
+  if (!point) return null;
+  // Line the corner up with nearby endpoints (stays on the plane: only in-plane axes move).
+  const aligned = alignPoint(editor.doc, pick, point, planeAxesOf(plane.normal), {
+    anchor: plane.origin,
+    tracked: trackedPoints(),
+  });
+  return aligned ? { point: aligned.point, kind: "typed", align: aligned.align } : { point, kind: "typed" };
 }
 
 function corners([du, dv]: [number, number]): V3[] {
@@ -87,7 +95,7 @@ function finish(editor: EditorState) {
   if (!first || !plane || Math.abs(dims[0]) < 1e-4 || Math.abs(dims[1]) < 1e-4) return;
   const c = corners(dims);
   const refs: PointRef[] = [first, { point: c[1] }, second ?? { point: c[2] }, { point: c[3] }];
-  const draft = createDraft(editor.doc);
+  const draft = createDraft(editor.doc, editor.activeGroup);
   const ids = refs.map((ref, i) => ensureVertex(draft, { ...ref, point: c[i] }));
   ids.forEach((a, i) => addEdge(draft, a, ids[(i + 1) % 4]));
   addFace(draft, ids, plane.normal);

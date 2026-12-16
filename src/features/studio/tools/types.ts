@@ -2,12 +2,18 @@ import type { EntityId, Vec3 } from "../core/types";
 import type { Ray } from "../core/vec";
 import type { EditorState } from "../store/editorStore";
 
-export type ToolId = "select" | "line" | "rect" | "pushpull" | "move";
+export type ToolId = "select" | "line" | "rect" | "pushpull" | "paint" | "tape" | "move";
 
 /** What the pointer is over, resolved by the viewer from raw raycast hits. */
 export type Hit =
   | { kind: "face"; id: EntityId; point: Vec3 }
   | { kind: "edge"; id: EntityId; point: Vec3 }
+  /**
+   * Geometry outside the context being edited: a group seen from the top level
+   * (group = its id), or top-level geometry seen from inside a group (group = null).
+   * It can be snapped to, but not edited.
+   */
+  | { kind: "foreign"; group: EntityId | null; point: Vec3; faceId?: EntityId; edgeId?: EntityId }
   | { kind: "ground"; point: Vec3 }
   | { kind: "none" };
 
@@ -27,6 +33,8 @@ export type ToolEvent = {
   shift: boolean;
   /** Ctrl on Windows/Linux, ⌘ on macOS. */
   mod: boolean;
+  /** Alt / ⌥. */
+  alt: boolean;
 };
 
 /**
@@ -42,11 +50,12 @@ export type Tool = {
   /** Whether the left mouse button orbits the camera (clicks still reach the tool). */
   leftButtonOrbits: boolean;
   /** What the pointer highlights while this tool is idle. */
-  hoverTargets?: readonly ("face" | "edge")[];
+  hoverTargets?: readonly ("face" | "edge" | "group")[];
   /** Not built yet — shown disabled in the toolbar. */
   comingSoon?: boolean;
   onMove?: (event: ToolEvent, editor: EditorState) => void;
   onClick?: (event: ToolEvent, editor: EditorState) => void;
+  onDoubleClick?: (event: ToolEvent, editor: EditorState) => void;
   /** Typed value from the measurements box (e.g. "2.5" or "3,2"), applied with Enter. */
   onMeasure?: (text: string, editor: EditorState) => void;
   /** Whether the tool is mid-operation (typed values apply, Escape cancels). */

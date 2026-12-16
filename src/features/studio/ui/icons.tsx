@@ -40,12 +40,40 @@ export const toolIcons: Record<ToolId, ReactNode> = {
       <path d="M12 3v6M9.5 5.5 12 3l2.5 2.5" />
     </Icon>
   ),
+  paint: (
+    <Icon>
+      <path d="m5 11 6-6 7 7-6 6a1.5 1.5 0 0 1-2 0l-5-5a1.5 1.5 0 0 1 0-2Z" />
+      <path d="M5 11h13M8.5 3.5 11 6" />
+      <path d="M20 15.5s1.5 1.8 1.5 3a1.5 1.5 0 0 1-3 0c0-1.2 1.5-3 1.5-3Z" />
+    </Icon>
+  ),
+  tape: (
+    <Icon>
+      <rect x="3" y="7" width="14" height="10" rx="2" />
+      <circle cx="10" cy="12" r="2.2" />
+      <path d="M17 15h4v2h-4M19 15v-1.5" />
+    </Icon>
+  ),
   move: (
     <Icon>
       <path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5" />
     </Icon>
   ),
 };
+
+export const DownloadIcon = () => (
+  <Icon>
+    <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" />
+    <path d="M5 19h14" />
+  </Icon>
+);
+
+export const NewFileIcon = () => (
+  <Icon>
+    <path d="M13.5 3.5H7a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z" />
+    <path d="M13.5 3.5v5h5M12 11.5v6M9 14.5h6" />
+  </Icon>
+);
 
 export const UndoIcon = () => (
   <Icon>

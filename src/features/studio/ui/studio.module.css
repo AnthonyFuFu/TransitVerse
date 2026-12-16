@@ -50,6 +50,46 @@
   cursor: default;
 }
 
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(2, 18px);
+  justify-content: center;
+  gap: 8px;
+  padding: var(--space-2) 0 var(--space-1);
+  border-top: 1px solid rgba(238, 241, 246, 0.12);
+}
+
+.swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(27, 35, 64, 0.35);
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+/* The default material is marked with a slash: "no paint". */
+.swatch[data-default] {
+  background-image: linear-gradient(135deg, transparent 45%, rgba(27, 35, 64, 0.55) 45% 55%, transparent 55%) !important;
+}
+
+.swatch:hover {
+  transform: scale(1.12);
+}
+
+.swatch[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--color-night),
+    0 0 0 4px var(--color-signal);
+}
+
+.swatch:focus-visible {
+  outline: 2px solid var(--color-wire);
+  outline-offset: 3px;
+}
+
 .viewbar {
   position: fixed;
   z-index: 10;
@@ -104,11 +144,181 @@
   cursor: default;
 }
 
+.projection {
+  position: relative;
+}
+
+.projectionPanel {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: -8px;
+  display: grid;
+  gap: var(--space-3);
+  width: 248px;
+  padding: var(--space-3);
+  border-radius: 18px;
+  animation: barIn var(--dur-fast) var(--ease-spring);
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: rgba(10, 14, 30, 0.45);
+}
+
+.segment {
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-paper-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-spring), color var(--dur-fast);
+}
+
+.segment:hover {
+  color: var(--color-paper);
+}
+
+.segment[aria-checked="true"] {
+  background: rgba(255, 181, 71, 0.16);
+  color: var(--color-signal);
+}
+
+.segment:focus-visible,
+.slider input:focus-visible {
+  outline: 2px solid var(--color-wire);
+  outline-offset: 2px;
+}
+
+.slider {
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--color-paper-muted);
+}
+
+.slider[data-disabled] {
+  opacity: 0.4;
+}
+
+.sliderHead,
+.sliderScale {
+  display: flex;
+  justify-content: space-between;
+}
+
+.sliderValue {
+  color: var(--color-paper);
+  font-variant-numeric: tabular-nums;
+}
+
+.sliderScale {
+  font-size: 11px;
+  color: var(--color-paper-faint);
+}
+
+.slider input {
+  width: 100%;
+  accent-color: var(--color-signal);
+}
+
+.projectionHint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-paper-faint);
+}
+
 .divider {
   width: 1px;
   height: 18px;
   margin: 0 var(--space-1);
   background: rgba(255, 255, 255, 0.14);
+}
+
+/* Context actions sit just above the dock: free canvas at every width. */
+.selectionDock {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  bottom: calc(var(--dock-safe) + var(--space-2));
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.selectionDock > * {
+  pointer-events: auto;
+}
+
+.selectionBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 46px;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-radius: 23px;
+  animation: barIn var(--dur-fast) var(--ease-spring);
+}
+
+.selectionBar [data-tip]::after {
+  bottom: calc(100% + 10px);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.context {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-2);
+  color: var(--color-paper);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.notice {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(14, 19, 38, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(255, 181, 71, 0.4);
+  color: var(--color-signal);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  animation: barIn var(--dur-fast) var(--ease-spring);
+}
+
+.contextDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-wire);
+  box-shadow: 0 0 0 3px rgba(138, 212, 255, 0.22);
+}
+
+@keyframes barIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selectionBar,
+  .notice,
+  .projectionPanel {
+    animation: none;
+  }
 }
 
 .status {
@@ -183,6 +393,13 @@
   translate: -50% 0;
 }
 
+/* The right-most button sits at the screen edge: anchor its tooltip to the right. */
+.viewbar [data-tip]:last-child::after {
+  left: auto;
+  right: 0;
+  translate: none;
+}
+
 @media (max-width: 1100px) {
   .status {
     display: none;
@@ -195,6 +412,19 @@
     bottom: var(--dock-safe);
     translate: none;
     grid-auto-flow: column;
+  }
+
+  /* The toolbar takes the row above the dock here: stack above it. */
+  .selectionDock {
+    bottom: calc(var(--dock-safe) + 72px);
+  }
+
+  .swatches {
+    grid-template-columns: repeat(5, 18px);
+    align-content: center;
+    padding: 0 var(--space-1) 0 var(--space-2);
+    border-top: 0;
+    border-left: 1px solid rgba(238, 241, 246, 0.12);
   }
 
   .viewbar .textButton:not(:last-child) {
@@ -261,4 +491,69 @@
   50% {
     opacity: 0;
   }
+}
+
+/* Autosave status */
+.saveState {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-2);
+  color: var(--color-paper-faint);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.saveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8fdc7f;
+}
+
+.saveState[data-state="saving"] .saveDot,
+.saveState[data-state="loading"] .saveDot {
+  background: var(--color-signal);
+}
+
+.saveState[data-state="error"] {
+  color: #ff9b9b;
+}
+
+.saveState[data-state="error"] .saveDot {
+  background: #ff6b6b;
+}
+
+@media (max-width: 760px) {
+  .saveState {
+    display: none;
+  }
+}
+
+/* Tape-measure tag, pinned in 3D by the viewer. */
+.dimension {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 10px 5px;
+  border-radius: 8px;
+  background: rgba(14, 19, 38, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(255, 181, 71, 0.45);
+  color: var(--color-paper);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.dimension strong {
+  color: var(--color-signal);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dimension span {
+  color: var(--color-paper-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }

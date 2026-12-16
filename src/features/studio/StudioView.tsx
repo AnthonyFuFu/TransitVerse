@@ -3,9 +3,11 @@
 import dynamic from "next/dynamic";
 import { SceneLoading, Stage } from "@/shared/ui/Stage";
 import { useEditor } from "./store/editorStore";
+import { SelectionBar } from "./ui/SelectionBar";
 import { SnapLabel } from "./ui/SnapLabel";
 import { StatusBar } from "./ui/StatusBar";
 import { Toolbar } from "./ui/Toolbar";
+import { usePersistence } from "./ui/usePersistence";
 import { useShortcuts } from "./ui/useShortcuts";
 import { ViewBar } from "./ui/ViewBar";
 import styles from "./ui/studio.module.css";
@@ -18,6 +20,7 @@ const StudioCanvas = dynamic(() => import("./viewer/StudioCanvas"), {
 
 export function StudioView() {
   useShortcuts();
+  usePersistence();
   const drawing = useEditor((s) => s.tool !== "select");
 
   return (
@@ -30,6 +33,7 @@ export function StudioView() {
       </div>
       <Toolbar />
       <ViewBar />
+      <SelectionBar />
       <StatusBar />
     </>
   );

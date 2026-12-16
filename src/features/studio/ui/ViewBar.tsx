@@ -3,7 +3,9 @@
 import { useSyncExternalStore } from "react";
 import { glassClass } from "@/shared/ui/Glass";
 import { useEditor, type ViewName } from "../store/editorStore";
+import { FileActions } from "./FileActions";
 import { RedoIcon, UndoIcon } from "./icons";
+import { ProjectionMenu } from "./ProjectionMenu";
 import styles from "./studio.module.css";
 
 const views: { id: ViewName; label: string }[] = [
@@ -14,7 +16,7 @@ const views: { id: ViewName; label: string }[] = [
 
 const noop = () => () => {};
 /** Server renders "Ctrl+"; the client switches to ⌘ after hydration without a mismatch. */
-function useModLabel() {
+export function useModLabel() {
   return useSyncExternalStore(
     noop,
     () => (/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl+"),
@@ -53,6 +55,9 @@ export function ViewBar() {
       <button type="button" className={styles.textButton} disabled={!viewApi} onClick={() => viewApi?.fitAll()} data-tip="縮放到全部  Z">
         全部
       </button>
+      <ProjectionMenu />
+      <span className={styles.divider} aria-hidden />
+      <FileActions />
     </div>
   );
 }

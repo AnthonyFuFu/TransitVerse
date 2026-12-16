@@ -1,5 +1,5 @@
 import type { Change, Command } from "./commands";
-import type { Entity, EntityId, EntityKind, ModelDoc } from "./types";
+import { entityKinds, type Entity, type EntityId, type EntityKind, type ModelDoc } from "./types";
 
 /**
  * A scratch copy of the document that records what changed. Operations read and
@@ -8,17 +8,17 @@ import type { Entity, EntityId, EntityKind, ModelDoc } from "./types";
  */
 export type Draft = {
   readonly doc: ModelDoc;
+  /** The group being edited (null = top level). New geometry is created in it. */
+  readonly context: EntityId | null;
   put: (kind: EntityKind, entity: Entity) => void;
   remove: (kind: EntityKind, id: EntityId) => void;
   commit: (label: string) => Command;
 };
 
-export function createDraft(base: ModelDoc): Draft {
-  const work = {
-    vertices: { ...base.vertices },
-    edges: { ...base.edges },
-    faces: { ...base.faces },
-  } as { [K in EntityKind]: Record<EntityId, Entity> };
+export function createDraft(base: ModelDoc, context: EntityId | null = null): Draft {
+  const work = Object.fromEntries(entityKinds.map((k) => [k, { ...base[k] }])) as {
+    [K in EntityKind]: Record<EntityId, Entity>;
+  };
   const touched = new Map<string, Change>();
 
   function record(kind: EntityKind, id: EntityId, after: Entity | null) {
@@ -31,7 +31,15 @@ export function createDraft(base: ModelDoc): Draft {
 
   return {
     doc: work as unknown as ModelDoc,
-    put: (kind, entity) => record(kind, entity.id, entity),
+    context,
+    put: (kind, entity) => {
+      // Geometry created while editing a group belongs to that group.
+      const isNew = !(entity.id in base[kind]);
+      if (context && isNew && kind !== "groups" && !("group" in entity)) {
+        entity = { ...entity, group: context } as Entity;
+      }
+      record(kind, entity.id, entity);
+    },
     remove: (kind, id) => record(kind, id, null),
     commit: (label) => ({
       label,

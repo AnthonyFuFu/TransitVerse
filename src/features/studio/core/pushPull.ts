@@ -94,12 +94,14 @@ function extrude(draft: Draft, face: Face, offset: V3, d: number) {
   // Walls: for a CCW loop, quad [a, b, b', a'] faces outward when pulling (d > 0)
   // and into the pocket when pushing (d < 0) — exactly the visible side.
   // Hole loops run the other way round the material, so they're reversed.
+  // New walls and the cap carry the pushed face's paint.
+  const paint = face.color ? { color: face.color } : {};
   const wallLoops = [face.loop, ...(face.holes ?? []).map((h) => [...h].reverse())];
   for (const loop of wallLoops) {
     for (const [a, b] of loopEdges(loop)) {
       const quad = orient([a, b, lift(b), lift(a)]);
       quad.forEach((p, i) => addEdge(draft, p, quad[(i + 1) % 4]));
-      draft.put("faces", { id: newId("f"), loop: quad });
+      draft.put("faces", { id: newId("f"), loop: quad, ...paint });
     }
   }
 
@@ -107,6 +109,7 @@ function extrude(draft: Draft, face: Face, offset: V3, d: number) {
     id: newId("f"),
     loop: orient(capLoop),
     ...(capHoles.length ? { holes: capHoles.map(orient) } : {}),
+    ...paint,
   };
   loopsOf(cap).forEach((l) => loopEdges(l).forEach(([a, b]) => addEdge(draft, a, b)));
   draft.put("faces", cap);
@@ -131,7 +134,8 @@ export function pushPullCommand(doc: ModelDoc, faceId: EntityId, d: number): { c
   const face = doc.faces[faceId];
   if (!face || Math.abs(d) < 1e-6) return null;
   const offset = scale(faceNormal(doc, face), d);
-  const draft = createDraft(doc);
+  // New walls and cap are created in the face's own group (or at top level).
+  const draft = createDraft(doc, face.group ?? null);
   if (pushPullMode(doc, faceId) === "move") {
     translateFace(draft, face, offset);
     return { command: draft.commit("推拉"), faceId };

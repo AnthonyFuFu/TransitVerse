@@ -1,4 +1,4 @@
-import type { Entity, EntityId, EntityKind, ModelDoc } from "./types";
+import { entityKinds, type Entity, type EntityId, type EntityKind, type ModelDoc } from "./types";
 
 /**
  * Command pattern, in its simplest durable form: every edit is a list of entity
@@ -19,11 +19,9 @@ export type Command = {
 };
 
 function write(doc: ModelDoc, changes: readonly Change[], side: "before" | "after"): ModelDoc {
-  const next = {
-    vertices: { ...doc.vertices },
-    edges: { ...doc.edges },
-    faces: { ...doc.faces },
-  } as { [K in EntityKind]: Record<EntityId, Entity> };
+  const next = Object.fromEntries(entityKinds.map((k) => [k, { ...doc[k] }])) as {
+    [K in EntityKind]: Record<EntityId, Entity>;
+  };
 
   for (const change of changes) {
     const value = change[side];

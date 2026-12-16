@@ -4,7 +4,8 @@ import { addEdge, addFace, ensureVertex } from "../core/operations";
 import type { EntityId, Vec3 } from "../core/types";
 import { add, distance, dot, normalize, scale, sub } from "../core/vec";
 import type { EditorState } from "../store/editorStore";
-import { infer, snapCaption, type Snap } from "./inference";
+import { snapCaption, type Snap } from "./inference";
+import { inferTracked as infer } from "./tracking";
 import { formatLength, type ToolPreview } from "./preview";
 import type { Pick, Tool } from "./types";
 
@@ -55,7 +56,7 @@ function place(snap: Snap, editor: EditorState, pick: Pick | null) {
     anchor = snap;
     return;
   }
-  const draft = createDraft(editor.doc);
+  const draft = createDraft(editor.doc, editor.activeGroup);
   const a = ensureVertex(draft, anchor);
   const b = ensureVertex(draft, snap);
   if (a === b) return;

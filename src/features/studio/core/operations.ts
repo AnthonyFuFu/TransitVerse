@@ -1,13 +1,13 @@
 import type { Command } from "./commands";
 import { createDraft, type Draft } from "./draft";
 import { faceNormal, loopPoints, planeOf, pointInPolygon2D, toPlane2D } from "./geometry";
-import { loopsOf, type EntityId, type Face, type Loop, type ModelDoc, type Vec3 } from "./types";
+import { contextOf, emptyDoc, loopsOf, type EntityId, type Face, type Loop, type ModelDoc, type Vec3 } from "./types";
 import { dot, same, sub } from "./vec";
 
 let counter = 0;
 /** Ids only need to be unique within a document; a random prefix keeps saved files mergeable. */
 const session = Math.random().toString(36).slice(2, 6);
-export function newId(prefix: "v" | "e" | "f"): EntityId {
+export function newId(prefix: "v" | "e" | "f" | "g"): EntityId {
   counter += 1;
   return `${prefix}_${session}${counter.toString(36)}`;
 }
@@ -15,9 +15,12 @@ export function newId(prefix: "v" | "e" | "f"): EntityId {
 const edgeKey = (a: EntityId, b: EntityId) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const sameSet = (a: Loop, b: Loop) => a.length === b.length && a.every((id) => b.includes(id));
 
-function findEdge(doc: ModelDoc, a: EntityId, b: EntityId) {
+/** Only geometry in the draft's context may be reused, split or cut into. */
+const inContext = (draft: Draft, entity: { group?: EntityId }) => contextOf(entity) === draft.context;
+
+function findEdge(draft: Draft, a: EntityId, b: EntityId) {
   const key = edgeKey(a, b);
-  return Object.values(doc.edges).find((e) => edgeKey(e.a, e.b) === key);
+  return Object.values(draft.doc.edges).find((e) => edgeKey(e.a, e.b) === key && inContext(draft, e));
 }
 
 /* ---------------------------------------------------------------- vertices */
@@ -27,10 +30,12 @@ export type PointRef = { point: Vec3; vertexId?: EntityId; edgeId?: EntityId };
 
 export function ensureVertex(draft: Draft, ref: PointRef): EntityId {
   const { doc } = draft;
-  if (ref.vertexId && doc.vertices[ref.vertexId]) return ref.vertexId;
-  const existing = Object.values(doc.vertices).find((v) => same(v.p, ref.point));
+  const refVertex = ref.vertexId ? doc.vertices[ref.vertexId] : undefined;
+  if (refVertex && inContext(draft, refVertex)) return refVertex.id;
+  const existing = Object.values(doc.vertices).find((v) => same(v.p, ref.point) && inContext(draft, v));
   if (existing) return existing.id;
-  if (ref.edgeId && doc.edges[ref.edgeId]) return splitEdge(draft, ref.edgeId, ref.point);
+  const edge = ref.edgeId ? doc.edges[ref.edgeId] : undefined;
+  if (edge && inContext(draft, edge)) return splitEdge(draft, edge.id, ref.point);
   const id = newId("v");
   draft.put("vertices", { id, p: [...ref.point] });
   return id;
@@ -75,7 +80,7 @@ export function splitEdge(draft: Draft, edgeId: EntityId, point: Vec3): EntityId
 
 export function addEdge(draft: Draft, a: EntityId, b: EntityId): EntityId | null {
   if (a === b) return null;
-  const existing = findEdge(draft.doc, a, b);
+  const existing = findEdge(draft, a, b);
   if (existing) return existing.id;
   const id = newId("e");
   draft.put("edges", { id, a, b });
@@ -85,8 +90,10 @@ export function addEdge(draft: Draft, a: EntityId, b: EntityId): EntityId | null
 /* ------------------------------------------------------------------- faces */
 
 /** A coplanar face whose interior fully contains the loop: the new face becomes its hole. */
-function findHost(doc: ModelDoc, points: Vec3[], normal: Vec3): Face | null {
+function findHost(draft: Draft, points: Vec3[], normal: Vec3): Face | null {
+  const { doc } = draft;
   for (const face of Object.values(doc.faces)) {
+    if (!inContext(draft, face)) continue;
     const hostPts = loopPoints(doc, face.loop);
     const hn = faceNormal(doc, face);
     if (Math.abs(dot(hn, normal)) < 0.9999) continue;
@@ -110,17 +117,18 @@ function findHost(doc: ModelDoc, points: Vec3[], normal: Vec3): Face | null {
  */
 export function addFace(draft: Draft, loop: Loop, preferredNormal?: Vec3): EntityId | null {
   const { doc } = draft;
-  if (Object.values(doc.faces).some((f) => sameSet(f.loop, loop))) return null;
+  if (Object.values(doc.faces).some((f) => inContext(draft, f) && sameSet(f.loop, loop))) return null;
   const points = loopPoints(doc, loop);
   const normal = planeOf(points);
   if (!normal) return null;
 
-  const host = findHost(doc, points, normal);
+  const host = findHost(draft, points, normal);
   const desired = host ? faceNormal(doc, host) : preferredNormal;
   const oriented = desired && dot(normal, desired) < 0 ? [...loop].reverse() : [...loop];
 
   const id = newId("f");
-  draft.put("faces", { id, loop: oriented });
+  // A shape drawn on a painted face keeps that face's paint.
+  draft.put("faces", { id, loop: oriented, ...(host?.color ? { color: host.color } : {}) });
   if (host && !(host.holes ?? []).some((h) => sameSet(h, loop))) {
     draft.put("faces", { ...host, holes: [...(host.holes ?? []), oriented] });
   }
@@ -131,7 +139,7 @@ export function addFace(draft: Draft, loop: Loop, preferredNormal?: Vec3): Entit
 
 /** A box standing on the ground, with shared vertices and edges. */
 export function addBoxCommand(origin: Vec3, size: Vec3): Command {
-  const draft = createDraft({ vertices: {}, edges: {}, faces: {} });
+  const draft = createDraft(emptyDoc);
   const [x, y, z] = origin;
   const [w, h, d] = size;
   const corners: Vec3[] = [
@@ -165,14 +173,23 @@ export function addBoxCommand(origin: Vec3, size: Vec3): Command {
 /**
  * Erase entities the way SketchUp does: erasing a face keeps its edges; erasing
  * an edge also erases every face it bounds. Holes left by erased faces stay open.
- * Vertices left unused are removed.
+ * Vertices left unused are removed. Erasing a group erases everything in it.
  */
 export function eraseCommand(doc: ModelDoc, ids: Iterable<EntityId>): Command {
   const draft = createDraft(doc);
   const edgeKeys = new Set<string>();
   const faceIds = new Set<EntityId>();
 
+  const expanded = new Set<EntityId>();
   for (const id of ids) {
+    if (doc.groups[id]) {
+      draft.remove("groups", id);
+      for (const e of Object.values(doc.edges)) if (e.group === id) expanded.add(e.id);
+      for (const f of Object.values(doc.faces)) if (f.group === id) expanded.add(f.id);
+    } else expanded.add(id);
+  }
+
+  for (const id of expanded) {
     const edge = doc.edges[id];
     if (edge) {
       edgeKeys.add(edgeKey(edge.a, edge.b));

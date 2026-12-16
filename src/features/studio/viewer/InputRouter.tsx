@@ -3,10 +3,11 @@
 import type { ReactNode } from "react";
 import { useFrame, useThree, type RootState, type ThreeEvent } from "@react-three/fiber";
 import { Plane, Vector3, type Intersection } from "three";
-import type { Vec3 } from "../core/types";
-import { useEditor } from "../store/editorStore";
+import { contextOf, type ModelDoc, type Vec3 } from "../core/types";
+import { useEditor, type EditorState } from "../store/editorStore";
 import { toolById } from "../tools/registry";
 import type { Hit, Pick, ToolEvent } from "../tools/types";
+import { worldPerPixel } from "./worldPerPixel";
 
 const CLICK_TOLERANCE_PX = 4;
 const ground = new Plane(new Vector3(0, 1, 0), 0);
@@ -19,7 +20,27 @@ const toVec3 = (v: Vector3): Vec3 => [v.x, v.y, v.z];
  * An edge wins over the face it borders when both are under the pointer,
  * as in SketchUp, so thin lines stay clickable.
  */
-function resolveHit(intersections: Intersection[]): Hit {
+function resolveHit(intersections: Intersection[], editor: EditorState): Hit {
+  const hit = rawHit(intersections);
+  return toContext(hit, editor.doc, editor.activeGroup);
+}
+
+/** Geometry outside the group being edited becomes a "foreign" hit. */
+function toContext(hit: Hit, doc: ModelDoc, active: string | null): Hit {
+  if (hit.kind !== "face" && hit.kind !== "edge") return hit;
+  const entity = hit.kind === "face" ? doc.faces[hit.id] : doc.edges[hit.id];
+  if (!entity) return { kind: "none" };
+  const owner = contextOf(entity);
+  if (owner === active) return hit;
+  return {
+    kind: "foreign",
+    group: owner,
+    point: hit.point,
+    ...(hit.kind === "face" ? { faceId: hit.id } : { edgeId: hit.id }),
+  };
+}
+
+function rawHit(intersections: Intersection[]): Hit {
   const firstFace = intersections.find((i) => i.object.userData.entity === "face");
   for (const i of intersections) {
     const data = i.object.userData;
@@ -43,7 +64,7 @@ function makePick(e: ThreeEvent<PointerEvent | MouseEvent>, state: RootState): P
     return [((v.x + 1) / 2) * size.width, ((1 - v.y) / 2) * size.height];
   };
   return {
-    hit: resolveHit(e.intersections),
+    hit: resolveHit(e.intersections, useEditor.getState()),
     ray: { origin: toVec3(e.ray.origin), dir: toVec3(e.ray.direction) },
     screen: [((e.pointer.x + 1) / 2) * size.width, ((1 - e.pointer.y) / 2) * size.height],
     project,
@@ -56,6 +77,7 @@ function toolEvent(e: ThreeEvent<MouseEvent | PointerEvent>, pick: Pick): ToolEv
     pick,
     shift: e.nativeEvent.shiftKey,
     mod: e.nativeEvent.metaKey || e.nativeEvent.ctrlKey,
+    alt: e.nativeEvent.altKey,
   };
 }
 
@@ -67,10 +89,10 @@ export function InputRouter({ children }: { children: ReactNode }) {
   const getState = useThree((s) => s.get);
 
   // Keep edge picking tolerance roughly constant on screen as the camera zooms.
-  useFrame(({ raycaster, camera, controls }) => {
+  // (About 7 px, for perspective and orthographic cameras alike.)
+  useFrame(({ raycaster, camera, controls, size }) => {
     const target = (controls as { getTarget?: (v: Vector3) => Vector3 } | null)?.getTarget?.(scratch);
-    const distance = target ? camera.position.distanceTo(target) : 10;
-    raycaster.params.Line.threshold = distance * 0.006;
+    raycaster.params.Line.threshold = worldPerPixel(camera, size.height, target ?? scratch.set(0, 0, 0)) * 7;
   });
 
   return (
@@ -81,9 +103,12 @@ export function InputRouter({ children }: { children: ReactNode }) {
         const pick = makePick(e, getState());
         const tool = toolById[editor.tool];
         const hit = pick.hit;
-        const hoverable =
-          !editor.toolBusy && (hit.kind === "face" || hit.kind === "edge") && tool.hoverTargets?.includes(hit.kind);
-        editor.setHover(hoverable && "id" in hit ? hit.id : null);
+        let hover: string | null = null;
+        if (!editor.toolBusy) {
+          if ((hit.kind === "face" || hit.kind === "edge") && tool.hoverTargets?.includes(hit.kind)) hover = hit.id;
+          if (hit.kind === "foreign" && hit.group && tool.hoverTargets?.includes("group")) hover = hit.group;
+        }
+        editor.setHover(hover);
         const onGround = e.ray.intersectPlane(ground, scratch.clone());
         editor.setCursor(onGround ? toVec3(onGround) : null);
         tool.onMove?.(toolEvent(e, pick), editor);
@@ -98,6 +123,11 @@ export function InputRouter({ children }: { children: ReactNode }) {
         if (e.delta > CLICK_TOLERANCE_PX) return; // that was a camera drag
         const editor = useEditor.getState();
         toolById[editor.tool].onClick?.(toolEvent(e, makePick(e, getState())), editor);
+      }}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        const editor = useEditor.getState();
+        toolById[editor.tool].onDoubleClick?.(toolEvent(e, makePick(e, getState())), editor);
       }}
     >
       {children}

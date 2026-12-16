@@ -32,6 +32,12 @@ export function useShortcuts() {
         editor.redo();
         return;
       }
+      if (mod && key === "g") {
+        event.preventDefault();
+        if (event.shiftKey) editor.explodeSelection();
+        else editor.makeGroup();
+        return;
+      }
       if (mod) return;
 
       // Measurements box: type a length (or "w,d") while a tool is mid-operation.
@@ -62,6 +68,8 @@ export function useShortcuts() {
         editor.cancelTool();
       } else if (key === "z") {
         editor.viewApi?.fitAll();
+      } else if (key === "o") {
+        editor.setProjection(editor.projection === "perspective" ? "orthographic" : "perspective");
       } else {
         const next = tools.find((t) => t.shortcut.toLowerCase() === key && !t.comingSoon);
         if (next) editor.setTool(next.id);

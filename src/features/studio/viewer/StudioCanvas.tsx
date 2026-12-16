@@ -41,7 +41,7 @@ export default function StudioCanvas() {
       onPointerMissed={(e) => {
         const editor = useEditor.getState();
         toolById[editor.tool].onClick?.(
-          { hit: { kind: "none" }, pick: null, shift: e.shiftKey, mod: e.metaKey || e.ctrlKey },
+          { hit: { kind: "none" }, pick: null, shift: e.shiftKey, mod: e.metaKey || e.ctrlKey, alt: e.altKey },
           editor,
         );
       }}
