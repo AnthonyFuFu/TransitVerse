@@ -30,7 +30,14 @@ src/
 │   ├── three/            # 共用 Canvas、燈光、環境、相機控制
 │   └── styles/           # design tokens
 └── features/
-    ├── home/  twin/  game/  learn/
+    ├── home/  twin/  learn/
+    ├── game/             # 晶體收集（/game）+ GameSwitcher
+    │   └── orb-rift/     # 法球裂境（/game/orb-rift）
+    │       ├── core/     # 純 TS：迷宮生成（DCMG）、關卡、物理、陷阱、跳台（不依賴 React / three）
+    │       ├── store/    # Zustand：關卡、設定、設計器、HUD
+    │       ├── io/       # localStorage 最佳紀錄、通關進度
+    │       ├── viewer/   # R3F 外殼 + 命令式 three.js 類別（材質、貼圖、物件池、特效）
+    │       └── ui/       # HUD、小地圖、開始畫面、設定與設計器面板
     └── studio/           # 類 SketchUp 建模工具
         ├── core/         # 純資料：頂點/邊/面/群組、指令、undo（不依賴 React）
         ├── store/        # Zustand：doc + history + 選取 + 目前工具（core 與畫面之間的橋）

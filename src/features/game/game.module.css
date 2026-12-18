@@ -44,3 +44,35 @@
     transform: scale(0.94);
   }
 }
+
+/* Links between the mini games */
+.switcher {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.switcher a {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border-radius: 10px;
+  color: var(--color-paper-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  transition: background-color var(--dur-fast) var(--ease-spring);
+}
+
+.switcher a:hover {
+  background: var(--glass-hover);
+}
+
+.switcher a[aria-current="page"] {
+  background: rgba(255, 181, 71, 0.16);
+  color: var(--color-paper);
+}

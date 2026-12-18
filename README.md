@@ -110,6 +110,7 @@ http://localhost:3000
 | `/twin` | CyberTwin：台北車站周邊 3D 模型與列車位置 |
 | `/api/transit` | 列車資料（有 TDX 金鑰時為即時，否則回報使用模擬） |
 | `/game` | 晶體收集小遊戲 |
+| `/game/orb-rift` | 法球裂境：傾斜平台走迷宮（設計導向迷宮生成、30 關、自由設計器） |
 | `/learn-3d` | Three.js / React Three Fiber 基礎場景 |
 
 ---
@@ -138,6 +139,7 @@ src/
 - [x] 建立專案首頁與基本導覽
 - [x] 建立 Three.js / React Three Fiber 基礎場景
 - [x] 建立晶體收集小遊戲原型
+- [x] 移植法球裂境（傾斜迷宮，core / store / viewer / ui / io 分層）
 - [x] 建立 CyberTwin 靜態示意場景
 - [x] 串接公開交通資料（TDX：臺鐵、北捷）
 - [x] 將交通資料座標轉換為 3D 場景位置

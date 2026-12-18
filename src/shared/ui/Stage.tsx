@@ -25,16 +25,20 @@ export function ViewIntro({
   title,
   children,
   hint,
+  actions,
 }: {
   title: string;
   children?: ReactNode;
   hint?: string;
+  /** Controls under the text (links, toggles). */
+  actions?: ReactNode;
 }) {
   return (
     <GlassPanel level={2} className={styles.intro}>
       <h1>{title}</h1>
       {children ? <p>{children}</p> : null}
       {hint ? <p className={styles.hint}>{hint}</p> : null}
+      {actions ? <div className={styles.introActions}>{actions}</div> : null}
     </GlassPanel>
   );
 }

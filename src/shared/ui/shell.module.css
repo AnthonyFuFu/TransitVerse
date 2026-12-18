@@ -151,6 +151,10 @@
   font-size: var(--text-sm);
 }
 
+.introActions {
+  margin-top: var(--space-4);
+}
+
 .hint {
   margin-top: var(--space-3) !important;
   color: var(--color-paper-faint) !important;
