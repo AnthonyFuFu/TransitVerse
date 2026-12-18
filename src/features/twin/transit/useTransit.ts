@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { TransitFeed } from "../server/tdx";
 import type { Line } from "./lines";
 import { liveTrains } from "./live";
 import { simulateLine } from "./simulate";
-import type { TrainState } from "./types";
+import type { TrainState, TransitFeed } from "./types";
 
 const POLL_MS = 30_000;
 
@@ -26,6 +25,8 @@ export function useTransit(lines: readonly Line[] | null) {
     async function poll() {
       try {
         const res = await fetch("/api/transit", { signal: controller.signal, cache: "no-store" });
+        // The boundary: only a successful response is trusted as a TransitFeed.
+        if (!res.ok) throw new Error(`/api/transit: HTTP ${res.status}`);
         const next = (await res.json()) as TransitFeed;
         setFeed(next);
         // No key: nothing will change, so stop asking.

@@ -88,5 +88,3 @@ export function createPrimitives() {
     cube: new BoxGeometry(1, 1, 1),
   };
 }
-
-export type Primitives = ReturnType<typeof createPrimitives>;

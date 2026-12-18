@@ -7,7 +7,7 @@ import { SceneLoading, Stage, ViewIntro } from "@/shared/ui/Stage";
 import type { StreamStats } from "./city/tileStreamer";
 import { loadCity, type CityIndex } from "./city/types";
 import { lineGroups, prepareLines, type Line, type LineGroup } from "./transit/lines";
-import { nextArrivals } from "./transit/simulate";
+import { stationArrivals } from "./transit/arrivals";
 import type { TrainState } from "./transit/types";
 import { useTransit } from "./transit/useTransit";
 import type { Selection } from "./TwinScene";
@@ -173,6 +173,14 @@ function FeedStatus({ feed }: { feed: ReturnType<typeof useTransit>["feed"] }) {
   );
 }
 
+function BackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className={styles.back} onClick={onClick}>
+      回到路線列表
+    </button>
+  );
+}
+
 function BuildingStatus({ stats }: { stats: StreamStats | null }) {
   if (!stats) return null;
   return (
@@ -260,9 +268,7 @@ function DistrictDetail({
           ))}
         </ul>
       )}
-      <button type="button" className={styles.back} onClick={onClose}>
-        回到路線列表
-      </button>
+      <BackButton onClick={onClose} />
     </>
   );
 }
@@ -272,9 +278,7 @@ function TrainDetail({ train, lines, onClose }: { train?: TrainState; lines: rea
     return (
       <>
         <h2>列車已離開範圍</h2>
-        <button type="button" className={styles.back} onClick={onClose}>
-          回到路線列表
-        </button>
+        <BackButton onClick={onClose} />
       </>
     );
   }
@@ -307,23 +311,9 @@ function TrainDetail({ train, lines, onClose }: { train?: TrainState; lines: rea
           <dd>{train.source === "live" ? "即時（推算位置）" : "模擬"}</dd>
         </div>
       </dl>
-      <button type="button" className={styles.back} onClick={onClose}>
-        回到路線列表
-      </button>
+      <BackButton onClick={onClose} />
     </>
   );
-}
-
-/** The line's own name for a labelled station (OSM spells 台北 / 臺北 differently per line). */
-function stopFor(line: Line, label: string): string | null {
-  const airport = label.endsWith("（機捷）");
-  if (airport !== (line.group === "A")) return null;
-  const want = label.replace("（機捷）", "");
-  const canon = (n: string) => {
-    const t = n.replace(/臺/g, "台");
-    return t === "台北" ? "台北車站" : t;
-  };
-  return line.stations.find((s) => canon(s.name) === want)?.name ?? null;
 }
 
 function StationDetail({
@@ -343,20 +333,7 @@ function StationDetail({
   onSelect: (s: Selection) => void;
   onClose: () => void;
 }) {
-  // One row per line and direction; on shared trunks (e.g. 中和新蘆線) the soonest branch train wins.
-  const rows = new Map<string, { name: string; color: string; towards: string; wait: number }>();
-  for (const line of lines) {
-    const stop = stopFor(line, name);
-    if (!stop) continue;
-    for (const a of nextArrivals(line, stop, now, 1)) {
-      if (!a.waits.length || a.towards === `往${stop}`) continue; // trains terminating here
-      const groupName = line.name.replace(/（.*）$/, "");
-      const key = `${line.group}${a.towards}`;
-      const prev = rows.get(key);
-      if (!prev || a.waits[0] < prev.wait) rows.set(key, { name: groupName, color: line.color, towards: a.towards, wait: a.waits[0] });
-    }
-  }
-  const list = [...rows.entries()];
+  const list = stationArrivals(lines, name, now);
   return (
     <>
       <h2>{name}</h2>
@@ -367,8 +344,8 @@ function StationDetail({
       )}
       {list.length === 0 && <p className={styles.empty}>這個車站的路線不在模型範圍內。</p>}
       <ul className={styles.arrivals}>
-        {list.map(([key, r]) => (
-          <li key={key}>
+        {list.map((r) => (
+          <li key={r.key}>
             <span className={styles.swatch} style={{ background: r.color }} aria-hidden />
             <span>
               {r.name} {r.towards}
@@ -380,9 +357,7 @@ function StationDetail({
       {list.length > 0 && (
         <p className={styles.empty}>{live ? "到站時間依班距估算，地圖上的列車為即時推算位置。" : "到站時間依班距模擬。"}</p>
       )}
-      <button type="button" className={styles.back} onClick={onClose}>
-        回到路線列表
-      </button>
+      <BackButton onClick={onClose} />
     </>
   );
 }

@@ -1,6 +1,5 @@
-import type { MetroLive, TraLive, TransitFeed } from "../server/tdx";
 import type { Line } from "./lines";
-import type { TrainState } from "./types";
+import type { MetroLive, TraLive, TrainState, TransitFeed } from "./types";
 
 /*
  * Turn TDX live data into positions on the map. Neither feed gives GPS

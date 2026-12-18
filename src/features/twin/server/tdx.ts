@@ -11,15 +11,12 @@
  * NOTE: written from the TDX documentation; field handling is defensive
  * because it has not yet been run against a real key in this project.
  */
+import "server-only";
+import type { MetroLive, TraLive, TransitFeed } from "../transit/types";
 
 const TOKEN_URL = "https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token";
 const API = "https://tdx.transportdata.tw/api/basic";
 
-export type TraLive = { trainNo: string; type: string; station: string; status: 0 | 1 | 2; delayMin: number };
-export type MetroLive = { line: string; station: string; stationName: string; destination: string; etaSec: number };
-export type TransitFeed =
-  | { mode: "simulated"; reason: "no-key" | "error"; message?: string }
-  | { mode: "live"; updatedAt: string; tra: TraLive[]; metro: MetroLive[] };
 
 export const hasTdxKey = () => !!(process.env.TDX_CLIENT_ID && process.env.TDX_CLIENT_SECRET);
 

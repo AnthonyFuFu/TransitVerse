@@ -403,8 +403,14 @@ export function design(C: number, R: number, spec: DesignSpec, opt: DesignOption
 
 /* ---------- Dead-end trees: forward / backward / alcove ---------- */
 
-export type DeadEndClass = -1 | 0 | 1 | 2 | 3; // −1 none, 0 on path, 1 forward, 2 backward, 3 alcove
-export type DeadEnds = { forward: number; backward: number; alcove: number; sizes: number[]; cls: Int8Array };
+export type DeadEnds = {
+  forward: number;
+  backward: number;
+  alcove: number;
+  sizes: number[];
+  /** Per cell: −1 none, 0 on path, 1 forward, 2 backward, 3 alcove. */
+  cls: Int8Array;
+};
 
 export function deadEnds(m: Uint8Array, C: number, R: number, path: number[]): DeadEnds {
   const onP = new Int32Array(C * R).fill(-1);

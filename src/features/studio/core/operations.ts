@@ -1,7 +1,7 @@
 import type { Command } from "./commands";
 import { createDraft, type Draft } from "./draft";
 import { faceNormal, loopPoints, planeOf, pointInPolygon2D, toPlane2D } from "./geometry";
-import { contextOf, emptyDoc, loopsOf, type EntityId, type Face, type Loop, type ModelDoc, type Vec3 } from "./types";
+import { contextOf, emptyDoc, entityKinds, loopsOf, type EntityId, type Face, type Loop, type ModelDoc, type Vec3 } from "./types";
 import { dot, same, sub } from "./vec";
 
 let counter = 0;
@@ -168,6 +168,13 @@ export function addBoxCommand(origin: Vec3, size: Vec3): Command {
     draft.put("faces", { id: newId("f"), loop: ids });
   }
   return draft.commit("新增方塊");
+}
+
+/** Remove everything: a new, empty file that is still one undo away from the old one. */
+export function clearCommand(doc: ModelDoc): Command {
+  const draft = createDraft(doc);
+  for (const kind of entityKinds) for (const id of Object.keys(doc[kind])) draft.remove(kind, id);
+  return draft.commit("新檔案");
 }
 
 /**

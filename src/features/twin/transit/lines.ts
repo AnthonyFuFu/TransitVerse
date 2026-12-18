@@ -56,6 +56,9 @@ export function prepareLines(lines: readonly CityLine[]): Line[] {
     }));
 }
 
+/** The line as riders name it, without the branch, e.g. 中和新蘆線（蘆洲） → 中和新蘆線. */
+export const riderName = (line: { name: string }) => line.name.replace(/（.*）$/, "");
+
 export function lineGroups(lines: readonly Line[]): LineGroup[] {
   const groups = new Map<string, LineGroup>();
   for (const l of lines) {
@@ -64,7 +67,7 @@ export function lineGroups(lines: readonly Line[]): LineGroup[] {
       g.services.push(l.id);
       if (l.id === l.group) Object.assign(g, { name: l.name, color: l.color });
     } else {
-      groups.set(l.group, { id: l.group, name: l.name.replace(/（.*）$/, ""), color: l.color, services: [l.id] });
+      groups.set(l.group, { id: l.group, name: riderName(l), color: l.color, services: [l.id] });
     }
   }
   return [...groups.values()];

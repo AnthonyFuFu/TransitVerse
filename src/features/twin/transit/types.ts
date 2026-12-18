@@ -15,3 +15,13 @@ export type TrainState = {
   delayMin: number | null;
   source: "simulated" | "live";
 };
+
+/*
+ * What /api/transit returns. Produced on the server (server/tdx.ts), read by
+ * the client: defined here so client code never imports the server module.
+ */
+export type TraLive = { trainNo: string; type: string; station: string; status: 0 | 1 | 2; delayMin: number };
+export type MetroLive = { line: string; station: string; stationName: string; destination: string; etaSec: number };
+export type TransitFeed =
+  | { mode: "simulated"; reason: "no-key" | "error"; message?: string }
+  | { mode: "live"; updatedAt: string; tra: TraLive[]; metro: MetroLive[] };

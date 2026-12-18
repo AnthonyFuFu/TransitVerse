@@ -84,15 +84,22 @@ export function makeGroupCommand(
   return { command: draft.commit("建立群組"), groupId };
 }
 
-/** Dissolve a group: its geometry goes back to the top level, still as separate pieces. */
-export function explodeGroupCommand(doc: ModelDoc, groupId: EntityId): Command | null {
-  if (!doc.groups[groupId]) return null;
+/**
+ * Dissolve groups: their geometry goes back to the top level, still as separate
+ * pieces. Groups never share geometry, so one draft dissolves any number of them.
+ * Ids that aren't groups are ignored; null when none are.
+ */
+export function explodeGroupsCommand(doc: ModelDoc, ids: Iterable<EntityId>): Command | null {
+  const groupIds = [...ids].filter((id) => doc.groups[id]);
+  if (!groupIds.length) return null;
   const draft = createDraft(doc);
-  draft.remove("groups", groupId);
-  const { vertices, edges, faces } = groupMembers(doc, groupId);
   const strip = <T extends { group?: EntityId }>({ group: _g, ...rest }: T) => (void _g, rest);
-  vertices.forEach((v) => draft.put("vertices", strip(v)));
-  edges.forEach((e) => draft.put("edges", strip(e)));
-  faces.forEach((f) => draft.put("faces", strip(f)));
+  for (const groupId of groupIds) {
+    draft.remove("groups", groupId);
+    const { vertices, edges, faces } = groupMembers(doc, groupId);
+    vertices.forEach((v) => draft.put("vertices", strip(v)));
+    edges.forEach((e) => draft.put("edges", strip(e)));
+    faces.forEach((f) => draft.put("faces", strip(f)));
+  }
   return draft.commit("解散群組");
 }

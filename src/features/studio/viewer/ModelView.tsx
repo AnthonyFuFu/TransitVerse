@@ -6,7 +6,8 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide } from "three";
 import { faceBoundEdges, loopPoints } from "../core/geometry";
 import { contextOf, type EntityId, type Face, type ModelDoc, type Vec3 } from "../core/types";
 import { useEditor } from "../store/editorStore";
-import { buildEdgeBuffers, buildFaceGeometry } from "./buildGeometry";
+import { buildEdgeBuffers } from "./buildGeometry";
+import { useFaceGeometry } from "./useFaceGeometry";
 import { studioColors } from "./colors";
 
 function FaceMesh({
@@ -25,11 +26,7 @@ function FaceMesh({
 }) {
   const outer = loopPoints(doc, face.loop);
   const holes = (face.holes ?? []).map((h) => loopPoints(doc, h));
-  const key = JSON.stringify([outer, holes]);
-  // Rebuild only when the face's vertex positions change.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const geometry = useMemo(() => buildFaceGeometry(outer, holes), [key]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  const geometry = useFaceGeometry(outer, holes);
 
   // Paint shows through hover (a soft glow) so you can see what you're about to change.
   const color = selected ? studioColors.faceSelected : (face.color ?? studioColors.face);

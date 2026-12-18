@@ -3,11 +3,10 @@
 import { create } from "zustand";
 import type { Command } from "../core/commands";
 import { emptyHistory, execute, redo, undo, type History } from "../core/history";
-import { explodeGroupCommand, makeGroupCommand } from "../core/groups";
-import { addBoxCommand, eraseCommand } from "../core/operations";
+import { explodeGroupsCommand, makeGroupCommand } from "../core/groups";
+import { addBoxCommand, clearCommand, eraseCommand } from "../core/operations";
 import { applyCommand } from "../core/commands";
-import { createDraft } from "../core/draft";
-import { emptyDoc, entityKinds, kindOf, type EntityId, type ModelDoc, type Vec3 } from "../core/types";
+import { emptyDoc, kindOf, type EntityId, type ModelDoc, type Vec3 } from "../core/types";
 import type { Measure, ToolPreview } from "../tools/preview";
 import { toolById } from "../tools/registry";
 import { clearTracking } from "../tools/tracking";
@@ -215,9 +214,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   newFile: () => {
     const { doc, run, tool } = get();
     toolById[tool].onCancel?.(get());
-    const draft = createDraft(doc);
-    for (const kind of entityKinds) for (const id of Object.keys(doc[kind])) draft.remove(kind, id);
-    run(draft.commit("新檔案"));
+    run(clearCommand(doc));
   },
   setPaintColor: (paintColor) => set({ paintColor }),
   enterGroup: (id) => {
@@ -242,20 +239,9 @@ export const useEditor = create<EditorState>()((set, get) => ({
   },
   explodeSelection: () => {
     const { doc, selection, run } = get();
-    const groups = selection.filter((id) => doc.groups[id]);
-    if (!groups.length) return;
-    let next = doc;
-    const draft = createDraft(doc);
-    for (const id of groups) {
-      const command = explodeGroupCommand(next, id);
-      if (!command) continue;
-      next = applyCommand(next, command);
-      for (const c of command.changes) {
-        if (c.after) draft.put(c.kind, c.after);
-        else draft.remove(c.kind, c.id);
-      }
-    }
-    run(draft.commit("解散群組"));
+    const command = explodeGroupsCommand(doc, selection);
+    if (!command) return;
+    run(command);
     set({ selection: [] });
   },
   runBoolean: async (op) => {

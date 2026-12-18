@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Html, Line } from "@react-three/drei";
 import { DoubleSide, type Mesh } from "three";
@@ -8,7 +8,7 @@ import type { Vec3 } from "../core/types";
 import { useEditor } from "../store/editorStore";
 import type { Snap } from "../tools/inference";
 import type { SegmentTone } from "../tools/preview";
-import { buildFaceGeometry } from "./buildGeometry";
+import { useFaceGeometry } from "./useFaceGeometry";
 import { overlayColors } from "./colors";
 import { worldPerPixel } from "./worldPerPixel";
 import styles from "../ui/studio.module.css";
@@ -97,10 +97,7 @@ function SnapMarker({ snap }: { snap: Snap }) {
 }
 
 function PolygonFill({ points }: { points: Vec3[] }) {
-  const key = JSON.stringify(points);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const geometry = useMemo(() => buildFaceGeometry(points), [key]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  const geometry = useFaceGeometry(points);
   return (
     <mesh geometry={geometry} renderOrder={9}>
       <meshBasicMaterial
