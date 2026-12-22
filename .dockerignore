@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+.mcp.json
+.next
+node_modules
+coverage
+out
+brain
+*.md
+.env*
+!.env.example
+Dockerfile
+.dockerignore
