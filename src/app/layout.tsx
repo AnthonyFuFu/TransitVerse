@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
 import { Instrument_Sans, Noto_Sans_TC } from "next/font/google";
 import { AppDock, Brand } from "@/shared/ui/AppDock";
 import "./globals.css";
@@ -26,7 +27,11 @@ export const viewport: Viewport = {
   themeColor: "#1b2340",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
   return (
     <html lang="zh-Hant" className={`${instrument.variable} ${notoTC.variable}`}>
       <body>
