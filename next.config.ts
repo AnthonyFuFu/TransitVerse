@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   basePath,
 
+  // 讓前端程式也能取得目前建置使用的 basePath
+  env: {
+    NEXT_PUBLIC_BASE_PATH: basePath,
+  },
+  
   images: {
     unoptimized: true,
   },
