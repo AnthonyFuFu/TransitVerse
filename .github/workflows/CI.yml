@@ -13,10 +13,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    # 讓 next.config.ts 知道這次是要建置 GitHub Pages 版本
-    env:
-      GITHUB_PAGES: "true"
-
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -36,8 +32,16 @@ jobs:
       - name: Run checks
         run: npm run check
 
-      - name: Build Next.js site
+      # GitHub Pages 是靜態主機，不能執行這支即時 API。
+      # 只移除 runner 上的檔案，不會修改 repository。
+      - name: Exclude runtime API for static export
+        run: rm src/app/api/transit/route.ts
+
+      - name: Build GitHub Pages site
         run: npm run build
+        env:
+          GITHUB_PAGES: "true"
+          NEXT_PUBLIC_TRANSIT_MODE: "simulated"
 
       - name: Prepare and check site
         run: |
@@ -45,13 +49,9 @@ jobs:
 
           SITE_DIR="out"
 
-          # 列出靜態建置產物，確認 Next.js 輸出路徑
           find "$SITE_DIR" -maxdepth 3 -type f | sort
-
-          # 確認首頁存在
           test -f "$SITE_DIR/index.html"
 
-          # 顯示部署資料夾大小
           du -sh "$SITE_DIR"
           du -sb "$SITE_DIR"
 

@@ -23,5 +23,14 @@ export type TrainState = {
 export type TraLive = { trainNo: string; type: string; station: string; status: 0 | 1 | 2; delayMin: number };
 export type MetroLive = { line: string; station: string; stationName: string; destination: string; etaSec: number };
 export type TransitFeed =
-  | { mode: "simulated"; reason: "no-key" | "error"; message?: string }
-  | { mode: "live"; updatedAt: string; tra: TraLive[]; metro: MetroLive[] };
+  | {
+    mode: "simulated";
+    reason: "no-key" | "error" | "static";
+    message?: string;
+  }
+  | {
+    mode: "live";
+    updatedAt: string;
+    tra: TraLive[];
+    metro: MetroLive[];
+  };
