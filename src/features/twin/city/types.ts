@@ -21,7 +21,13 @@ export type CityLine = {
   towards: { forward: string; backward: string };
 };
 
-export type CityStation = { name: string; kinds: LineKind[]; x: number; z: number; district: string | null };
+export type CityStation = {
+  name: string;
+  kinds: LineKind[];
+  x: number;
+  z: number;
+  district: string | null;
+};
 
 export type CityDistrict = {
   name: string;
@@ -50,12 +56,22 @@ export type CityIndex = {
   stations: CityStation[];
 };
 
-export const CITY_BASE = "/data/twin/taipei";
-export const tileUrl = (i: number, j: number) => `${CITY_BASE}/t/${i}_${j}.bin`;
+// NEXT_PUBLIC_BASE_PATH 在 next.config.ts 中依部署環境設定：
+// GitHub Pages 專案網站例如 "/TransitVerse"，本機或根網域則是空字串。
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+export const CITY_BASE = `${BASE_PATH}/data/twin/taipei`;
+
+export const tileUrl = (i: number, j: number) =>
+  `${CITY_BASE}/t/${i}_${j}.bin`;
 
 /** Fetched on demand (not bundled): the page shell renders first. */
 export async function loadCity(signal?: AbortSignal): Promise<CityIndex> {
   const res = await fetch(`${CITY_BASE}/index.json`, { signal });
-  if (!res.ok) throw new Error(`city data: HTTP ${res.status}`);
-  return res.json();
+
+  if (!res.ok) {
+    throw new Error(`city data: HTTP ${res.status}`);
+  }
+
+  return res.json() as Promise<CityIndex>;
 }
