@@ -61,7 +61,7 @@ jobs:
           path: out
 
   # 檢查通過後才建置 Docker image，打上自定義版本 tag 並推到 GHCR
-  # 打 tag 規則與 holidayDessert 相同（master → 1.0.N），不產生 sha / latest tag
+  # 打 tag 規則與 HolidayDessert 相同（master → 1.0.N），不產生 sha / latest tag
   docker:
     needs: build
     if: github.event_name == 'push'
