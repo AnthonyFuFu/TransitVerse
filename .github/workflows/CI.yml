@@ -60,6 +60,134 @@ jobs:
         with:
           path: out
 
+  # 檢查通過後才建置 Docker image，打上自定義版本 tag 並推到 GHCR
+  # 打 tag 規則與 holidayDessert 相同（master → 1.0.N），不產生 sha / latest tag
+  docker:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+      packages: write
+
+    steps:
+      - name: Checkout code and tags
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Calculate release tag
+        id: version
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            master)
+              tag_prefix=""
+              pattern="1.0.*"
+              ;;
+            pre-production)
+              tag_prefix="qas."
+              pattern="qas.1.0.*"
+              ;;
+            production)
+              tag_prefix="prd."
+              pattern="prd.1.0.*"
+              ;;
+            *)
+              echo "Unsupported branch: ${GITHUB_REF_NAME}"
+              exit 1
+              ;;
+          esac
+
+          git fetch origin --tags --force
+
+          # 同一個 commit 重跑時，沿用已建立的同環境 tag。
+          existing=$(git tag --list "$pattern" --points-at "$GITHUB_SHA" --sort=-version:refname | head -n 1)
+
+          if [[ -n "$existing" ]]; then
+            tag="$existing"
+          else
+            latest=$(git tag --list "$pattern" --sort=-version:refname | head -n 1)
+
+            if [[ -z "$latest" ]]; then
+              patch=0
+            else
+              patch="${latest##*.}"
+
+              if ! [[ "$patch" =~ ^[0-9]+$ ]]; then
+                echo "Latest tag has an invalid version number: $latest"
+                exit 1
+              fi
+            fi
+
+            next_patch=$((patch + 1))
+            tag="${tag_prefix}1.0.${next_patch}"
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Docker image and Git tag will use: $tag"
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          flavor: |
+            latest=false
+          # 只產生自定義版本 tag（與 Git tag 一致），不產生 sha / latest tag，避免 CD 抓錯 image
+          tags: |
+            type=raw,value=${{ steps.version.outputs.tag }},enable=${{ github.event_name == 'push' }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Create and push matching Git tag
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          tag="${{ steps.version.outputs.tag }}"
+
+          if [[ -z "$tag" ]]; then
+            echo "No version tag was calculated."
+            exit 1
+          fi
+
+          # 若同名 Git tag 已存在，確認它是否指向目前 commit。
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            tagged_sha=$(git rev-list -n 1 "$tag")
+
+            if [[ "$tagged_sha" == "$GITHUB_SHA" ]]; then
+              echo "Git tag $tag already exists on this commit."
+              exit 0
+            fi
+
+            echo "Git tag $tag already exists on another commit."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git tag -a "$tag" "$GITHUB_SHA" -m "$tag"
+          git push origin "$tag"
+
+          echo "Created Git tag: $tag"
+
   deploy:
     needs: build
     runs-on: ubuntu-latest
