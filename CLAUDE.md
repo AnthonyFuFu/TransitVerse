@@ -5,6 +5,20 @@
 架構與開發原則見 [TODO.md](TODO.md)；工程原則與工作流程採用土豆姐（Lauren Tan, @poteto）的
 [brainmaxxing](https://github.com/poteto/brainmaxxing)（MIT，見 `brain/LICENSE-brainmaxxing.txt`）。
 
+## 指令
+
+- 開發：`npm run dev`，網址 http://localhost:3000
+- 完成前必跑：`npm run check`（型別、lint、測試）；單一測試：`npx vitest run <檔案>`
+- 重建臺北市地圖資料：`node scripts/twin/build-taipei-city.mjs`
+
+## 必須遵守
+
+- **先問再做**：push、部署每次都要使用者同意；上一次的同意不能沿用。push 到 `master` 會觸發 CI 建置與發布。
+- TDX 金鑰只放 `.env.local`，只在伺服器端使用；不能放進 `NEXT_PUBLIC_*`、Git 或輸出。沒有金鑰也要能執行，改用模擬資料。
+- 模擬的列車位置要標示為模擬，不能寫成即時位置。
+- **兩種建置都要能過**：正式站用 `standalone`；GitHub Pages 用靜態匯出（`GITHUB_PAGES=true`），CI 會先移除 `src/app/api/transit/route.ts`，所以其他程式不能 import 它。連結與靜態檔路徑要考慮 `basePath`。
+- 地圖資料只能用 OpenStreetMap 這類授權允許的來源，不能擷取 Google 地圖的 3D 圖磚。
+
 ## Brain
 
 `brain/` 是跨 session 的持久記憶（也是 Obsidian vault），開工時 hook 會注入 `brain/index.md`。
