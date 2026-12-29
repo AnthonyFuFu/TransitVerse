@@ -5,6 +5,30 @@
 架構與開發原則見 [TODO.md](TODO.md)；工程原則與工作流程採用土豆姐（Lauren Tan, @poteto）的
 [brainmaxxing](https://github.com/poteto/brainmaxxing)（MIT，見 `brain/LICENSE-brainmaxxing.txt`）。
 
+## 開發憲法
+
+- 資料與畫面分開：`core/` 是純資料與計算，3D 與介面只負責把它呈現出來。
+- 預設用 Server Component；需要互動、瀏覽器 API 或 3D 的最小範圍才加 `"use client"`。
+- 介面先出現，3D 與資料之後才到；沒有 WebGL 或沒有金鑰時，頁面仍要說得清楚。
+- 每個會讀取資料的畫面都要處理四種狀態：載入中、沒有資料、失敗、成功。四種都要實際看過。
+- 規範互相衝突時的順序：安全與資料正確、使用者能不能用（含無障礙）、效能、寫法一致。
+- 先用最簡單的做法。同樣的東西出現第二次才抽共用，真的有多種做法才用設計模式。
+- 新寫的程式必須符合規範。各份規範最後的「尚未達到」是舊程式的落差：改到那裡時提出來，由使用者決定要不要一起改；補好後刪掉那一行。
+- 更基本的工程原則在 `brain/principles/`，視覺與 3D 的做法在 `.claude/skills/`，這裡不重複。
+
+各主題的規範，改到相關檔案時會自動載入；設計新功能前，先讀相關的幾份：
+
+- `.claude/rules/architecture.md`：系統設計：功能切分與分層
+- `.claude/rules/components.md`：元件化與版型分離
+- `.claude/rules/rendering.md`：SPA 與 SSR、SSG、CSR
+- `.claude/rules/performance.md`：程式碼分割、懶載入與效能
+- `.claude/rules/state.md`：狀態管理
+- `.claude/rules/errors.md`：錯誤邊界與錯誤處理
+- `.claude/rules/responsive.md`：響應式設計
+- `.claude/rules/accessibility.md`：無障礙設計
+- `.claude/rules/seo.md`：SEO 與 Meta 管理
+- `.claude/rules/testing.md`：測試
+
 ## 指令
 
 - 開發：`npm run dev`，網址 http://localhost:3000
